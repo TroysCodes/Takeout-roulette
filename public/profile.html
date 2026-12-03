@@ -197,7 +197,7 @@ fetch("/api/auth", {credentials: "same-origin"}).then(r => r.json()).then(async 
   $("#meBox").hidden = false; $("#meEmail").textContent = u.email; $("#av").textContent = u.email[0].toUpperCase(); $("#meBadge").hidden = !u.founder;
   const r = await fetch("/api/me", {credentials: "same-origin"}).then(r => r.json()).catch(() => ({}));
   const items = r.items || [], n = l => items.filter(i => i.list === l).length;
-  $("#meStats").innerHTML = `<div><b>${n("fav")}</b><span>favorites</span></div><div><b>${n("try")}</b><span>want to try</span></div><div><b>${n("been")}</b><span>places been</span></div><div><b>${r.spinsLeft == null ? "∞" : r.spinsLeft}</b><span>spins left today</span></div>`;
+  $("#meStats").innerHTML = `<div><b>${n("fav")}</b><span>favorites</span></div><div><b>${n("try")}</b><span>want to try</span></div><div><b>${n("been")}</b><span>places been</span></div>`;
   if (u.founder){ try { localStorage.setItem("takeout-pref-owner", "1"); } catch {} await load(); }
 }).catch(() => { $("#guest").hidden = false; });
 $("#signOut").addEventListener("click", async () => {

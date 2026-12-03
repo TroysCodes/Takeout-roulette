@@ -875,7 +875,7 @@ function spin(){
   if (!GATE.ok && SPINS.used() >= FREE && !SPINS.upsell){ openGate(); return; }
   if (!SPINS.left()){
     if (!SPINS.account && SPINS.upsell){ SPINS.upsell(); return; }
-    toast(SPINS.account ? `That's your ${SPINS.daily()} spins for today. Come back tomorrow for more!` : `That's your ${FREE} free spins for today. Sign in for ${DAILY} spins a day!`); render(); return;
+    toast(SPINS.account ? "That's all your spins for today. Come back tomorrow for more!" : "You've used your free spins! Sign up to get more spins."); render(); return;
   }
   const pool = candidates(); if (!pool.length) return;
   SPINS.take();
@@ -1054,14 +1054,14 @@ function render(){
   if (!spinning) $("#go").disabled = !pool.length || (!left && !canUp);
   $("#go").classList.toggle("idle", !S.pick && pool.length > 0 && left > 0);
   const what = S.places.length ? (pool.length === 1 ? "restaurant" : "restaurants") : (pool.length === 1 ? "option" : "options");
-  const tally = SPINS.owner ? "" : `<i class="left">${left} of ${SPINS.daily()} ${SPINS.daily() === 1 ? "spin" : "spins"} left today</i>`;
-  // After a spin the big button becomes "Spin again" and shows the spins left
-  const again = !!S.pick && left > 0 && pool.length > 0;
-  $("#goLabel").textContent = canUp ? "Get more" : again ? "Spin again" : "Spin!";
+  // Spins left are a surprise (Troy): no counts anywhere. When the free spins run out the button still
+  // looks normal, and pressing it pops up the sign-up offer.
+  const tally = "";
+  const again = !!S.pick && (left > 0 || canUp) && pool.length > 0;
+  $("#goLabel").textContent = again ? "Spin again" : "Spin!";
   $("#go").classList.toggle("again", again);
-  $("#goSub").innerHTML = canUp ? `<i>That's your ${FREE} free spins today</i><i class="left">Create an account for ${DAILY} spins a day</i>`
-    : !left ? `<i>No spins left today</i><i class="left">${SPINS.account ? "Come back tomorrow!" : `Sign in for ${DAILY} spins a day`}</i>`
-    : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<b>${left}</b><i>${left === 1 ? "spin" : "spins"} left today</i>`)
+  $("#goSub").innerHTML = !left && !canUp ? `<i>That's it for today</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for more spins"}</i>`
+    : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<i>Not feeling it? Try your luck again</i>`)
     : pool.length ? `<b>${pool.length.toLocaleString()}</b><i>${what} to choose from${pool.some(x => x.fusion) ? `, ${pool.filter(x => x.fusion).length} fusion` : ""}</i>${tally}`
     : `<i>${S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;
   $("#craveClear").hidden = !$("#crave").value;
@@ -1072,7 +1072,7 @@ function render(){
   renderFoods();
   const cz = [...new Set(S.places.map(p => p.cuisine))].sort().map(c => `<option value="${esc(c)}"></option>`).join("");
   if ($("#cuisineNames").innerHTML !== cz) $("#cuisineNames").innerHTML = cz;
-  $("#go").setAttribute("aria-label", again ? `Spin again: ${SPINS.owner ? "unlimited spins" : `${left} left today`}` : pool.length ? `Spin: pick from ${pool.length} ${what}` : "Spin");
+  $("#go").setAttribute("aria-label", again ? "Spin again" : pool.length ? `Spin: pick from ${pool.length} ${what}` : "Spin");
 
   const t = $("#ticket");
   // While the wheel is shuffling, leave the ticket alone (a re-render mid-spin used to wipe it and freeze the spin)
