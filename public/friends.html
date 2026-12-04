@@ -22,6 +22,7 @@ main{max-width:520px;margin:0 auto;padding:18px 16px 48px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
 .brand{display:flex;align-items:center;gap:8px;font:800 20px Gabarito,sans-serif;color:var(--fg);text-decoration:none}
 .brand span{color:var(--blue)}
+.brand .wordmark{height:40px;width:auto;display:block}
 .mark{width:30px;height:30px;flex:none;background:url(/icons/logo-128.png) center/contain no-repeat}
 .back{color:var(--muted);font-weight:600;text-decoration:none;font-size:14px}
 h1{font:900 34px/1.05 Gabarito,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
@@ -64,7 +65,7 @@ input:focus{outline:none;border-color:var(--blue)}
 <body>
 <main>
   <div class="top">
-    <a class="brand" href="/"><i class="mark" aria-hidden="true"></i>Takeout <span>Roulette</span></a>
+    <a class="brand" href="/" aria-label="Picky, home"><img class="wordmark" src="/icons/picky-wordmark.webp" alt="Picky" width="240" height="121"></a>
     <a class="back" href="/#pick">🎡 Back to the wheel</a>
   </div>
   <h1>Spin with friends</h1>

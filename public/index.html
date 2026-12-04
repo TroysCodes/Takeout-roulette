@@ -70,6 +70,7 @@ a{color:inherit}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .brand{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0;display:flex;align-items:center;gap:8px}
 .brand span{color:var(--chili)}
+.brand .wordmark{height:44px;width:auto;display:block}
 .brand .mark{width:30px;height:30px;flex:none;background:url(/icons/logo-128.png) center/contain no-repeat;filter:drop-shadow(0 2px 4px rgba(70,30,12,.18))}
 .status{font-size:11px;font-weight:600;color:var(--muted);background:var(--surface);box-shadow:var(--shadow-sm);border-radius:999px;padding:4px 10px;text-align:right}
 h2{font-family:var(--display);font-weight:800;font-size:32px;line-height:1.05;letter-spacing:-.015em;margin:0;text-wrap:balance}
@@ -385,7 +386,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
 
 <main class="wrap">
   <header class="topbar">
-    <a class="brand" href="#pick" id="home" aria-label="Takeout Roulette, home"><i class="mark" aria-hidden="true"></i>Takeout <span>Roulette</span></a>
+    <a class="brand" href="#pick" id="home" aria-label="Picky, home"><img class="wordmark" src="/icons/picky-wordmark.webp" alt="Picky" width="240" height="121"></a>
     <div class="status" id="status" hidden>Saved on this device</div>
     <button class="go-spin" id="goSpin" type="button" hidden>🎡 Spin</button>
     <div class="menu-wrap">
