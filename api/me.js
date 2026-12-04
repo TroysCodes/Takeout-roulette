@@ -1,13 +1,11 @@
 // GET /api/me -> {items, spinsLeft}; PUT /api/me {items} saves the signed-in person's lists, visits and ratings.
-// POST /api/me {action: "spin"} counts one spin against today's limit (5 a day with an account; the founder is unlimited).
+// POST /api/me {action: "spin"} counts one spin for stats. Accounts have unlimited spins (Troy 2026-12-04).
 const { redis } = require("./_redis");
 const A = require("./_auth");
 const DAILY = 5;
 
 async function spinsLeft(me) {
-  if (me.founder) return null; // unlimited
-  const used = +(await redis("GET", `spins:${me.uid}:${A.today()}`)) || 0;
-  return Math.max(0, DAILY - used);
+  return null; // every account spins as much as they like
 }
 
 // Add the places the founder has already been to as unrated visits, once per batch
@@ -52,8 +50,7 @@ module.exports = async (req, res) => {
       const key = `spins:${me.uid}:${A.today()}`;
       const used = await redis("INCR", key);
       if (used === 1) await redis("EXPIRE", key, 2 * 86400);
-      if (used > DAILY) return res.status(429).json({ ok: false, spinsLeft: 0 });
-      return res.status(200).json({ ok: true, spinsLeft: DAILY - used });
+      return res.status(200).json({ ok: true, spinsLeft: null }); // unlimited with an account
     }
     res.status(405).json({ error: "Method not allowed" });
   } catch (e) {

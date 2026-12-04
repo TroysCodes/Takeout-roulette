@@ -865,7 +865,7 @@ const SPINS = {
   daily(){ return this.account ? DAILY : FREE; },
   key: () => "spins-" + new Date().toLocaleDateString("en-CA"),
   used(){ return +(prefs.get(this.key()) || 0); },
-  left(){ return this.owner ? Infinity : Math.max(0, this.daily() - this.used()); },
+  left(){ return this.owner || this.account ? Infinity : Math.max(0, this.daily() - this.used()); }, // accounts: unlimited (Troy 2026-12-04)
   take(){ if (!this.owner) prefs.set(this.key(), String(this.used() + 1)); }
 };
 let spinning = false;
@@ -875,7 +875,7 @@ function spin(){
   if (!GATE.ok && SPINS.used() >= FREE && !SPINS.upsell){ openGate(); return; }
   if (!SPINS.left()){
     if (!SPINS.account && SPINS.upsell){ SPINS.upsell(); return; }
-    toast(SPINS.account ? "That's all your spins for today. Come back tomorrow for more!" : "You've used your free spins! Sign up to get more spins."); render(); return;
+    toast(SPINS.account ? "That's all your spins for today. Come back tomorrow for more!" : "You've used your free spins! Sign up for unlimited spins."); render(); return;
   }
   const pool = candidates(); if (!pool.length) return;
   SPINS.take();
