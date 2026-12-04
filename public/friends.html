@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#FBF6EC">
+<title>Spin with friends · Takeout Roulette</title>
+<meta name="description" content="Pick dinner together: everyone taps yes or nope, and the first place you all like wins.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥡</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700;800;900&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#FBF6EC;--surface:#fff;--fg:#16293B;--muted:#65707D;--blue:#4FA8F0;--blue-soft:#E1F0FD;--ink:#0E2A45;--green:#22D16B;--green-ink:#063A1E;
+  --coral:#FF7A5C;--sun:#FFC83D;--sun-soft:#FFF2CC;--sun-ink:#7A5600;--line:#EEE6D8;--err:#C2412B;--shadow:0 1px 2px rgba(22,41,59,.05),0 10px 28px rgba(22,41,59,.09)}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:radial-gradient(900px 500px at 85% -10%,#DCEEFD,transparent 60%),var(--bg);color:var(--fg);font:16px/1.5 Figtree,system-ui,sans-serif;min-height:100vh;min-height:100dvh}
+main{max-width:520px;margin:0 auto;padding:18px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:8px;font:800 20px Gabarito,sans-serif;color:var(--fg);text-decoration:none}
+.brand span{color:var(--blue)}
+.mark{width:22px;height:22px;border-radius:50%;background:conic-gradient(var(--sun) 0 25%,var(--coral) 0 50%,#0F8C74 0 75%,var(--blue) 0);box-shadow:inset 0 0 0 4px #fff}
+.back{color:var(--muted);font-weight:600;text-decoration:none;font-size:14px}
+h1{font:900 34px/1.05 Gabarito,sans-serif;margin:0 0 6px;letter-spacing:-.01em}
+p.sub{color:var(--muted);margin:0 0 18px}
+.box{background:var(--surface);border-radius:24px;padding:18px;box-shadow:var(--shadow)}
+.invite{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;background:var(--blue-soft);box-shadow:none}
+.invite b{font-size:15px}
+.link{font:600 14px/1.3 ui-monospace,Menlo,monospace;word-break:break-all;color:var(--ink);background:#fff;border-radius:12px;padding:10px 12px}
+.who{font-size:13.5px;color:var(--muted)}
+button,.btn{font:700 16px Figtree,sans-serif;border:0;border-radius:999px;padding:13px 20px;cursor:pointer;background:var(--blue);color:var(--ink);text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.dark{background:var(--fg);color:#fff}
+.btn.plain{background:#fff;color:var(--fg);border:2px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+input{width:100%;font:inherit;padding:13px 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--fg);margin:8px 0 12px}
+input:focus{outline:none;border-color:var(--blue)}
+.card{text-align:center;padding:26px 20px 22px}
+.card .n{font:600 13px ui-monospace,Menlo,monospace;color:var(--muted);letter-spacing:.06em}
+.card h2{font:900 32px/1.08 Gabarito,sans-serif;margin:12px 0 8px}
+.card .meta{color:var(--muted);margin:0 0 6px}
+.card .addr{color:var(--muted);font-size:14px;margin:0 0 12px}
+.card a.map{font-weight:700;color:var(--ink);font-size:14px}
+.vote{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.vote button{padding:18px 10px;font-size:19px}
+.vote .no{background:#fff;color:var(--err);border:2px solid #F6D3CB}
+.vote .yes{background:var(--green);color:var(--green-ink)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:14px 0 0}
+.bar i{display:block;height:100%;background:var(--blue);transition:width .3s}
+.match{text-align:center;padding:30px 20px}
+.match .tag{display:inline-block;background:var(--sun-soft);color:var(--sun-ink);font-weight:800;font-size:13px;letter-spacing:.08em;border-radius:99px;padding:7px 14px}
+.match h2{font:900 40px/1.05 Gabarito,sans-serif;margin:16px 0 8px}
+.match .row{justify-content:center;margin-top:18px}
+.wait{text-align:center;color:var(--muted)}
+.err{color:var(--err);font-weight:600}
+.pop{animation:pop .35s ease}
+@keyframes pop{from{transform:scale(.96);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.pop{animation:none}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="brand" href="/"><i class="mark" aria-hidden="true"></i>Takeout <span>Roulette</span></a>
+    <a class="back" href="/#pick">🎡 Back to the wheel</a>
+  </div>
+  <h1>Spin with friends</h1>
+  <p class="sub">Everyone taps Yes or Nope on the same places. The first place you <b>all</b> like wins.</p>
+  <div id="app" aria-live="polite"><p class="wait">Loading…</p></div>
+</main>
+<script>
+(() => {
+const $ = s => document.querySelector(s), app = $("#app");
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const params = new URLSearchParams(location.search);
+const code = (params.get("g") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+const memKey = "tr-group-" + code;
+const store = { get: k => { try { return localStorage.getItem(k) || ""; } catch { return ""; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+let member = store.get(memKey), places = new Map(), st = null, timer = null, busy = false;
+const shareUrl = () => location.origin + "/friends?g=" + code;
+const mapsUrl = p => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + ", " + p.address);
+const town = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*ON\b/); return m ? m[1].trim() : "Hamilton"; };
+const api = (body) => fetch("/api/group", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; });
+const get = () => fetch(`/api/group?code=${code}&member=${member}`, {cache: "no-store"}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; });
+
+function invite(){
+  const n = st ? st.members : 1;
+  return `<div class="box invite"><b>👥 Invite your friends</b><div class="link">${esc(shareUrl())}</div>
+    <div class="row"><button type="button" id="shareBtn">📤 Send the link</button><button type="button" class="btn plain" id="copyBtn">Copy</button></div>
+    <span class="who">${n} ${n === 1 ? "person" : "people"} in this group${st && st.names.length ? ": " + esc(st.names.join(", ")) : ""}${n < 2 ? ". You need at least one friend to get a match." : ""}</span></div>`;
+}
+function bindInvite(){
+  const sb = $("#shareBtn"), cb = $("#copyBtn");
+  if (sb) sb.onclick = async () => { const text = "Help pick dinner! Tap yes or nope and we'll find a place we all like 🍽️"; try { if (navigator.share) await navigator.share({title: "Spin with friends", text, url: shareUrl()}); else { await navigator.clipboard.writeText(text + " " + shareUrl()); sb.textContent = "Link copied ✓"; } } catch {} };
+  if (cb) cb.onclick = async () => { try { await navigator.clipboard.writeText(shareUrl()); cb.textContent = "Copied ✓"; } catch { cb.textContent = "Press and hold the link to copy"; } };
+}
+function show(html){ app.innerHTML = html; bindInvite(); }
+
+function render(){
+  if (!st) return;
+  if (st.match){
+    const p = places.get(st.match) || {name: "Your pick"};
+    clearInterval(timer);
+    show(`<div class="box match pop"><span class="tag">${st.how === "everyone" ? "🎉 IT'S A MATCH" : "🏆 MOST VOTES"}</span>
+      <h2>${esc(p.name)}</h2>
+      <p class="sub" style="margin:0">${st.how === "everyone" ? "Everyone said yes!" : `${st.yes} of ${st.members} said yes. Nothing got everyone, so the most-loved place wins.`}</p>
+      ${p.address ? `<p class="sub" style="margin:6px 0 0">📍 ${esc(p.address)}</p>` : ""}
+      <div class="row"><a class="btn dark" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Show me the map ↗</a><a class="btn plain" href="/#pick">🎡 Back to the wheel</a></div></div>`);
+    return;
+  }
+  const left = st.places.filter(pid => !st.voted.includes(pid));
+  if (!left.length){
+    show(invite() + `<div class="box wait pop"><p style="font-size:40px;margin:0">⏳</p><p><b>You're done!</b> Waiting for your friends…</p><p>${st.finished} of ${st.members} finished voting.</p></div>`);
+    return;
+  }
+  const pid = left[0], p = places.get(pid) || {name: pid}, i = st.places.length - left.length;
+  show(invite() + `<div class="box card pop">
+    <span class="n">${i + 1} OF ${st.places.length}</span>
+    <h2>${esc(p.name)}</h2>
+    <p class="meta">${p.rating != null ? `★ ${Number(p.rating).toFixed(1)} on Google · ` : ""}${p.price ? "$".repeat(p.price) + " · " : ""}${esc(p.cuisine || "")}</p>
+    <p class="addr">${esc(town(p))}${p.kind === "fast" ? " · Quick bite" : p.kind ? " · Sit-down" : ""}</p>
+    ${p.address ? `<a class="map" href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">See it on the map ↗</a>` : ""}
+    <div class="vote"><button type="button" class="no" data-v="0">✗ Nope</button><button type="button" class="yes" data-v="1">✓ Yes</button></div>
+    <div class="bar" aria-hidden="true"><i style="width:${i * 100 / st.places.length}%"></i></div></div>`);
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => vote(pid, b.dataset.v === "1"));
+}
+async function vote(pid, yes){
+  if (busy) return; busy = true;
+  app.querySelectorAll("[data-v]").forEach(b => b.disabled = true);
+  try { st = await api({action: "vote", code, member, placeId: pid, yes}); render(); }
+  catch (e) { app.insertAdjacentHTML("beforeend", `<p class="err">${esc(e.message)}</p>`); app.querySelectorAll("[data-v]").forEach(b => b.disabled = false); }
+  busy = false;
+}
+function joinScreen(){
+  show(`<div class="box pop"><p style="margin:0 0 4px"><b>${st.members} ${st.members === 1 ? "friend is" : "friends are"} picking dinner${st.names.length ? " with " + esc(st.names.join(", ")) : ""}.</b></p>
+    <p class="sub" style="margin:0">You'll see ${st.places.length} places. Tap Yes or Nope on each.</p>
+    <form id="joinForm"><input id="name" maxlength="24" placeholder="Your first name (optional)" autocomplete="given-name" aria-label="Your first name"><button type="submit">Join and start voting</button></form>
+    <p class="err" id="joinErr" hidden></p></div>`);
+  $("#joinForm").onsubmit = async e => {
+    e.preventDefault();
+    try { const r = await api({action: "join", code, name: $("#name").value}); member = r.member; store.set(memKey, member); st = await get(); render(); poll(); }
+    catch (err) { $("#joinErr").textContent = err.message; $("#joinErr").hidden = false; }
+  };
+}
+function poll(){ clearInterval(timer); timer = setInterval(async () => { if (busy || document.hidden) return; try { const s = await get(); const changed = !st || s.match !== st.match || s.members !== st.members || s.finished !== st.finished; st = s; if (changed) render(); } catch {} }, 3000); }
+
+async function startNew(){
+  // No group in the link: start one from 8 random places
+  show(`<div class="box pop"><p><b>Start a group</b></p><p class="sub" style="margin:0">We'll pick 8 local spots at random. Send the link, and everyone votes on the same places.</p>
+    <form id="newForm"><input id="name" maxlength="24" placeholder="Your first name (optional)" autocomplete="given-name" aria-label="Your first name"><button type="submit">Start a group</button></form><p class="err" id="newErr" hidden></p>
+    <p class="sub" style="margin:8px 0 0;font-size:14px">Tip: on the wheel page, set the food and area first, then tap 👥 Spin with friends.</p></div>`);
+  $("#newForm").onsubmit = async e => {
+    e.preventDefault();
+    const all = [...places.keys()], pick = [];
+    while (pick.length < 8 && all.length) pick.push(all.splice(Math.floor(Math.random() * all.length), 1)[0]);
+    try { const r = await api({action: "create", places: pick, name: $("#name").value}); store.set("tr-group-" + r.code, r.member); location.href = "/friends?g=" + r.code; }
+    catch (err) { $("#newErr").textContent = err.message; $("#newErr").hidden = false; }
+  };
+}
+
+(async () => {
+  try { const list = await fetch("/places.json").then(r => r.json()); (Array.isArray(list) ? list : list.places || []).forEach(p => places.set(p.id, p)); } catch {}
+  if (!/^[A-Z0-9]{6}$/.test(code)) return startNew();
+  try { st = await get(); }
+  catch (e) { show(`<div class="box"><p class="err">${esc(e.message)}</p><div class="row"><a class="btn" href="/friends">Start a new group</a></div></div>`); return; }
+  if (!st.joined){ member = ""; return joinScreen(); }
+  render(); poll();
+})();
+})();
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+</body>
+</html>

@@ -109,6 +109,7 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 /* Quick wins: spin filters, share / never-show buttons, trending strip */
 .sfilters{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px}
 .sfilters .seg button{padding:8px 13px;font-size:13.5px}
+.friends-btn{display:flex;margin:6px auto 14px;background:var(--surface);box-shadow:var(--shadow-sm);border:1.5px solid var(--line)}
 .btn.ghost{background:transparent;box-shadow:none;border:1.5px solid var(--line);color:var(--muted)}
 .btn.ghost:hover{color:var(--fg)}
 .trend{margin:0 0 14px;padding:12px 14px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow-sm)}
@@ -436,6 +437,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
       <p class="step-h"><span class="num n3">3</span>Press the big button!</p>
       <datalist id="cuisineNames"></datalist><datalist id="whereNames"></datalist>
       <button class="go" id="go" type="button"><span><em class="go-l" id="goLabel">Spin!</em><small id="goSub">Pick for me</small></span></button>
+      <button class="btn friends-btn" id="friendsBtn" type="button">👥 Spin with friends</button>
       <div class="ticket" id="ticket" aria-live="polite"></div>
     </div>
     <canvas id="confetti" aria-hidden="true"></canvas>
@@ -1378,6 +1380,21 @@ document.querySelectorAll("[data-pool]").forEach(b => b.addEventListener("click"
 document.querySelectorAll("form.add").forEach(f => f.addEventListener("submit", e => {
   e.preventDefault(); const inp = f.querySelector("input"); add(f.dataset.list, inp.value); inp.value = ""; inp.focus();
 }));
+/* ---------- Spin with friends: start a group from the places that match the current food, area and filters ---------- */
+$("#friendsBtn").addEventListener("click", async () => {
+  const b = $("#friendsBtn"), ids = candidates().map(c => c.placeId).filter(Boolean);
+  if (ids.length < 2){ toast("Fewer than 2 places match. Loosen the food, area or filters first."); return; }
+  const pick = [];
+  while (pick.length < 8 && ids.length) pick.push(ids.splice(Math.floor(Math.random() * ids.length), 1)[0]);
+  b.disabled = true; b.textContent = "Starting your group…";
+  try {
+    const r = await fetch("/api/group", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "create", places: pick})});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Couldn't start a group. Try again.");
+    try { localStorage.setItem("tr-group-" + j.code, j.member); } catch {}
+    location.href = "/friends?g=" + j.code;
+  } catch (e) { toast(e.message); b.disabled = false; b.textContent = "👥 Spin with friends"; }
+});
 /* ---------- Add to Home Screen (installable web app) ---------- */
 let installEvt = null;
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
