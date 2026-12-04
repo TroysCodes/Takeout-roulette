@@ -859,7 +859,7 @@ $("#gateForm").addEventListener("submit", e => {
 $("#gateLater").addEventListener("click", closeGate);
 const csvCell = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
 /* ---------- Spins per day: 1 signed out, 3 with an account; the owner spins as much as they like ---------- */
-const DAILY = 5, FREE = 3; // spins a day with an account / without one
+const DAILY = 5, FREE = 5; // spins a day with an account / without one (Troy 2026-12-04: 5 without an account)
 const SPINS = {
   owner: false, account: false, upsell: null,
   daily(){ return this.account ? DAILY : FREE; },
