@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FBF6EC">
 <meta name="color-scheme" content="light only">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Takeout">
 <title>Takeout Roulette</title>
 <meta name="description" content="Can't decide what to eat? Tap the button for a local Hamilton takeout spot.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥡</text></svg>">
@@ -101,6 +106,18 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .where .pin{background:none;box-shadow:none;padding:0;width:auto;height:auto;border-radius:0;z-index:1;position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none}
 .crave.where input{padding-left:44px}
 .where-n{font-size:12.5px;color:var(--muted);text-align:center}
+/* Quick wins: spin filters, share / never-show buttons, trending strip */
+.sfilters{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px}
+.sfilters .seg button{padding:8px 13px;font-size:13.5px}
+.btn.ghost{background:transparent;box-shadow:none;border:1.5px solid var(--line);color:var(--muted)}
+.btn.ghost:hover{color:var(--fg)}
+.trend{margin:0 0 14px;padding:12px 14px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow-sm)}
+.trend h3{margin:0 0 8px;font-family:var(--display);font-size:17px}
+.trend .tr-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.trend .tr-row::-webkit-scrollbar{display:none}
+.trend button{flex:none;border:1.5px solid var(--line);background:var(--bg-top);border-radius:999px;padding:8px 12px;font-size:13.5px;font-weight:600;color:var(--fg)}
+.trend button i{font-style:normal;color:var(--muted);font-weight:500;margin-left:4px}
+.trend small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
 /* Our own suggestion list under the location box (phones mostly ignore <datalist>) */
 .sug{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:20;margin:0;padding:6px;list-style:none;background:var(--surface);border-radius:18px;box-shadow:var(--shadow, 0 8px 24px rgba(0,0,0,.14));max-height:260px;overflow-y:auto}
 #where::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
@@ -376,6 +393,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
         <a href="#pick" data-view="pick"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg>Home</a>
         <a href="#lists" data-view="lists"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>My lists</a>
         <a href="#explore" data-view="explore"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Explore</a>
+        <button type="button" class="theme-btn" id="installBtn" hidden><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M12 8v7M9 12l3 3 3-3"/></svg><span>Add to home screen</span></button>
         <button type="button" class="theme-btn" id="themeBtn"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span id="themeLbl">Dark mode</span></button>
       </nav>
     </div>
@@ -400,6 +418,19 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
           <button class="clear" type="button" id="whereClear" aria-label="Clear location" hidden>×</button>
           <ul class="sug" id="whereSug" role="listbox" aria-label="Location suggestions" hidden></ul></div>
           <small class="where-n" id="whereN" hidden></small>
+          <div class="sfilters">
+            <div class="seg" role="group" aria-label="Type of place">
+              <button type="button" data-skind="all" aria-pressed="true">Either</button>
+              <button type="button" data-skind="restaurant" aria-pressed="false">🍽️ Sit-down</button>
+              <button type="button" data-skind="fast" aria-pressed="false">🥡 Quick bite</button>
+            </div>
+            <div class="seg" role="group" aria-label="Price">
+              <button type="button" data-sprice="0" aria-pressed="true">Any price</button>
+              <button type="button" data-sprice="1" aria-pressed="false">$</button>
+              <button type="button" data-sprice="2" aria-pressed="false">$$</button>
+              <button type="button" data-sprice="3" aria-pressed="false">$$$+</button>
+            </div>
+          </div>
         </div>
       </div>
       <p class="step-h"><span class="num n3">3</span>Press the big button!</p>
@@ -437,6 +468,13 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
       <p class="hint">Kept here so you remember. Takeout never picks these.</p>
       <ul class="items" id="items-tried"></ul>
       <p class="empty-note" id="empty-tried">Nothing here yet.</p>
+    </div>
+
+    <div class="list">
+      <div class="list-head"><h3>Never show me</h3><span class="count" id="count-nope"></span></div>
+      <p class="hint">Places you skipped with "Never show me this". They won't come up in spins. Tap Bring it back to undo.</p>
+      <ul class="items" id="items-nope"></ul>
+      <p class="empty-note" id="empty-nope">Nothing here. On a spin result, tap 🚫 Never show me this to skip a place for good.</p>
     </div>
 
     <div class="list">
@@ -482,6 +520,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
         <button type="button" data-price="3" aria-pressed="false">$$$</button>
       </div>
     </div>
+    <div class="trend" id="trend" hidden></div>
     <p class="ecount" id="ecount"></p>
     <div class="cards" id="cards"></div>
     <p class="src">Ratings are Google star ratings and review counts, collected in October 2026, so they may have changed a little since. Prices marked “est.” are my estimate from the menu style; the rest come from restaurant listings.</p>
@@ -522,12 +561,12 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
 (() => {
 const $ = s => document.querySelector(s);
 const LS = "takeout-roulette-v1";
-const LISTS = ["fav","try","tried"];
+const LISTS = ["fav","try","tried","nope"];
 const IDEAS = {
   fav: ["Pizza","Burgers","Tacos","Sushi","Chinese","Thai curry","Fried chicken","Burritos"],
   try: ["Ethiopian","Pho","Korean BBQ","Greek gyros","Indian thali","Ramen","Poke bowl","Lebanese"]
 };
-const S = { items: [], places: [], placesState: "loading", pool: "all", craving: "", foods: [], pick: null, order: 0, store: null, view: "pick", editing: null, where: "", f: {kind:"all", price:0, q:"", area:"", tried:"all", ver:"all"}, founderTried: new Map() };
+const S = { items: [], places: [], placesState: "loading", pool: "all", craving: "", foods: [], pick: null, order: 0, store: null, view: "pick", editing: null, where: "", sf: {kind: "all", price: 0}, f: {kind:"all", price:0, q:"", area:"", tried:"all", ver:"all"}, founderTried: new Map() };
 const VIEWS = ["pick","lists","explore"]; // Map tab removed at Troy's request; cards keep their Map ↗ links
 
 /* ---------- Storage: local first, account (db) when available ---------- */
@@ -572,6 +611,66 @@ function move(id, list, extra){
   toast(`Moved ${it.name} to ${LABEL[list]}`, () => update(id, {list: from}));
 }
 const tried = (id, loved) => move(id, loved ? "fav" : "tried", {triedAt: new Date().toISOString()});
+// "Never show me this": the place goes on the Never show me list and drops out of every spin
+function nopePlace(pid){
+  const p = S.places.find(x => x.id === pid); if (!p) return;
+  const have = listed().find(i => i.placeId === pid);
+  const was = S.pick;
+  if (have) update(have.id, {list: "nope"});
+  else { const it = {id: uid(), name: p.name, place: "", address: p.address, placeId: pid, list: "nope", addedAt: new Date().toISOString()}; S.items.push(it); S.store.put(it).catch(()=>{}); }
+  if (S.pick && S.pick.placeId === pid) S.pick = null;
+  render();
+  toast(`Got it. ${p.name} won't come up again`, () => {
+    const it = S.items.find(i => i.placeId === pid && i.list === "nope");
+    if (it){ if (have) update(it.id, {list: have.list}); else { S.items = S.items.filter(i => i !== it); S.store.del(it.id).catch(()=>{}); } }
+    S.pick = was; render();
+  });
+}
+/* ---------- Share the result as a picture card ---------- */
+function shareCard(p){
+  const pl = placeOf(p), W = 1080, c = document.createElement("canvas");
+  // Wrap the name first so the card is exactly as tall as it needs to be
+  const m = document.createElement("canvas").getContext("2d"); m.font = '900 104px Gabarito,system-ui,sans-serif';
+  const lines = []; let ln = ""; p.name.split(" ").forEach(w => { const t = ln ? ln + " " + w : w; if (m.measureText(t).width > W - 300 && ln){ lines.push(ln); ln = w; } else ln = t; }); lines.push(ln);
+  const B = 560 + (lines.length - 1) * 112 + 90 + 64 + 110, H = B + 250; c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  const font = (w, z, f) => `${w} ${z}px ${f === "m" ? '"DM Mono",monospace' : f === "b" ? "Figtree,system-ui,sans-serif" : 'Gabarito,system-ui,sans-serif'}`;
+  x.fillStyle = "#FBF6EC"; x.fillRect(0, 0, W, H);
+  const g = x.createRadialGradient(W * .8, 0, 50, W * .8, 0, 900); g.addColorStop(0, "#DCEEFD"); g.addColorStop(1, "rgba(251,246,236,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // logo wheel
+  [["#FFC83D", 0], ["#FF7A5C", .5], ["#0F8C74", 1], ["#4FA8F0", 1.5]].forEach(([col, a]) => { x.beginPath(); x.moveTo(140, 150); x.arc(140, 150, 56, (a - .5) * Math.PI, a * Math.PI); x.closePath(); x.fillStyle = col; x.fill(); });
+  x.beginPath(); x.arc(140, 150, 22, 0, 7); x.fillStyle = "#fff"; x.fill();
+  x.fillStyle = "#16293B"; x.font = font(800, 64); x.fillText("Takeout", 220, 172); const tw = x.measureText("Takeout ").width; x.fillStyle = "#4FA8F0"; x.fillText("Roulette", 220 + tw, 172);
+  // ticket
+  const L = 90, R = W - 90;
+  x.fillStyle = "#fff"; x.shadowColor = "rgba(22,41,59,.12)"; x.shadowBlur = 40; x.shadowOffsetY = 14;
+  x.beginPath(); x.roundRect ? x.roundRect(L, 280, R - L, B - 280, 44) : x.rect(L, 280, R - L, B - 280); x.fill(); x.shadowColor = "transparent";
+  x.fillStyle = "#FFF2CC"; x.beginPath(); x.roundRect ? x.roundRect(L + 60, 350, 560, 72, 36) : x.rect(L + 60, 350, 560, 72); x.fill();
+  x.fillStyle = "#7A5600"; x.font = font(700, 32, "b"); x.fillText("TONIGHT WE'RE EATING AT", L + 92, 398);
+  // name, wrapped
+  x.fillStyle = "#16293B"; x.font = font(900, 104); let y = 560;
+  lines.forEach((t, i) => { x.fillText(t, L + 60, y); y += i < lines.length - 1 ? 112 : 90; });
+  x.fillStyle = "#65707D"; x.font = font(500, 40, "b");
+  const addr = (p.address || "").replace(/,\s*ON\b.*$/, ""); if (addr){ x.fillText("📍 " + addr.slice(0, 40), L + 60, y); y += 64; }
+  if (pl) x.fillText(`${pl.rating == null ? "New spot" : "★ " + pl.rating.toFixed(1) + " on Google"} · ${"$".repeat(pl.price)} · ${pl.cuisine}`.slice(0, 44), L + 60, y);
+  x.fillStyle = "#16293B"; x.font = font(800, 46); x.textAlign = "center";
+  x.fillText("Can't decide? Spin for yours 🎡", W / 2, H - 150);
+  x.fillStyle = "#4FA8F0"; x.font = font(700, 40, "b"); x.fillText(location.host || "takeout-roulette.vercel.app", W / 2, H - 90);
+  return c;
+}
+async function sharePick(){
+  const p = S.pick; if (!p) return;
+  const url = location.origin && location.origin !== "null" ? location.origin + "/" : "https://takeout-roulette.vercel.app/";
+  const text = `Tonight we're eating at ${p.name}! 🎡 Picked with Takeout Roulette`;
+  try {
+    const blob = await new Promise(r => shareCard(p).toBlob(r, "image/png"));
+    const file = blob && new File([blob], "takeout-roulette.png", {type: "image/png"});
+    if (file && navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], text: text + " " + url}); return; }
+    if (navigator.share){ await navigator.share({title: "Takeout Roulette", text, url}); return; }
+    if (blob){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "takeout-roulette.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+    try { await navigator.clipboard.writeText(text + " " + url); toast("Picture saved and link copied. Paste it anywhere!"); } catch { toast("Picture saved. Share it anywhere!"); }
+  } catch (e) { if (e && e.name !== "AbortError") toast("Couldn't open sharing on this device."); }
+}
 function addPlace(pid, list){
   const p = S.places.find(x => x.id === pid); if (!p) return;
   const have = listed().find(i => i.placeId === pid || norm(i.name) === norm(p.name));
@@ -807,7 +906,10 @@ function whereTest(raw){
 }
 function candidates(){
   const test = whereTest(S.where || "");
-  const near = test ? candidatesAll().filter(x => { const pl = placeOf(x); return pl && test(pl); }) : candidatesAll();
+  // Spin filters: sit-down / quick bite and price ($$$+ means 3 or more)
+  const fit = x => { const pl = placeOf(x); if (!pl) return S.sf.kind === "all" && !S.sf.price;
+    return (S.sf.kind === "all" || pl.kind === S.sf.kind) && (!S.sf.price || (S.sf.price === 3 ? pl.price >= 3 : pl.price === S.sf.price)); };
+  const near = (test ? candidatesAll().filter(x => { const pl = placeOf(x); return pl && test(pl); }) : candidatesAll()).filter(fit);
   return byFood(near);
 }
 // Keeps places in ANY chosen food group (their whole category); a place in 2+ groups is a fusion and gets tagged
@@ -825,7 +927,7 @@ function byFood(all){
 function candidatesAll(){
   if (!S.places.length) return poolItems().map(i => ({key: i.id, name: i.name, address: i.address, place: i.place, list: i.list, itemId: i.id}));
   // Places someone has confirmed (Places I've been) or marked "Tried, not for me" never come up again
-  const tried = new Set(S.items.filter(i => (i.list === "tried" || i.list === "been") && i.placeId).map(i => i.placeId));
+  const tried = new Set(S.items.filter(i => (i.list === "tried" || i.list === "been" || i.list === "nope") && i.placeId).map(i => i.placeId));
   const out = new Map();
   const put = (pl, list, itemId, via) => { if (!tried.has(pl.id) && !out.has(pl.id)) out.set(pl.id, {key: pl.id, name: pl.name, address: pl.address, placeId: pl.id, list, itemId, via}); };
   if (S.pool === "all"){
@@ -950,7 +1052,7 @@ const placeOf = it => it.placeId ? S.places.find(p => p.id === it.placeId) : nul
 
 /* ---------- Render ---------- */
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const LABEL = {fav:"Favorites", try:"Want to try", tried:"Tried, not for me"};
+const LABEL = {fav:"Favorites", try:"Want to try", tried:"Tried, not for me", nope:"Never show me"};
 function itemRow(i){
   const sub = (i.address || i.place) ? `<small>${esc(i.address || i.place)}</small>` : "";
   const ed = S.editing === i.id ? `<div class="editor">
@@ -962,6 +1064,7 @@ function itemRow(i){
   const acts = S.editing === i.id ? "" : `<div class="acts-row">${
       i.list === "try" ? `<button class="ib ok" type="button" data-loved="${i.id}">Loved it</button><button class="ib" type="button" data-meh="${i.id}">Not for me</button>` : ""
     }${i.list === "tried" ? `<button class="ib" type="button" data-retry="${i.id}">Give it another go</button>` : ""
+    }${i.list === "nope" ? `<button class="ib" type="button" data-unnope="${i.id}">Bring it back</button>` : ""
     }</div>`;
   const nm = S.editing === i.id ? `<span class="nm"><b>${esc(i.name)}</b>${sub}</span>` : `<button type="button" class="nm tap" data-edit="${i.id}" aria-label="Edit ${esc(i.name)}"><b>${esc(i.name)}</b>${sub}</button>`;
   return `<li data-name="${esc(i.name)}" data-id="${i.id}"${S.pick && S.pick.itemId===i.id ? ' class="hit"' : ""}><div class="bg" aria-hidden="true">Delete</div><div class="fg">${nm}${acts}${ed}</div></li>`;
@@ -1038,6 +1141,7 @@ function render(){
     }
   }
   $("#empty-tried").hidden = byList("tried").length > 0;
+  $("#empty-nope").hidden = byList("nope").length > 0;
   const been = byList("been").sort((a,b) => (b.visitedAt||"").localeCompare(a.visitedAt||""));
   $("#count-been").textContent = been.length ? been.length + (been.length === 1 ? " visit" : " visits") : "";
   $("#items-been").innerHTML = been.map(beenRow).join("");
@@ -1063,8 +1167,10 @@ function render(){
   $("#goSub").innerHTML = !left && !canUp ? `<i>That's it for today</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for more spins"}</i>`
     : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<i>Not feeling it? Try your luck again</i>`)
     : pool.length ? `<b>${pool.length.toLocaleString()}</b><i>${what} to choose from${pool.some(x => x.fusion) ? `, ${pool.filter(x => x.fusion).length} fusion` : ""}</i>${tally}`
-    : `<i>${S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;
+    : `<i>${S.sf.kind !== "all" || S.sf.price ? "No spots match those filters. Try Either or Any price" : S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;
   $("#craveClear").hidden = !$("#crave").value;
+  document.querySelectorAll("[data-skind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.skind === S.sf.kind)));
+  document.querySelectorAll("[data-sprice]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.sprice === S.sf.price)));
   $("#whereClear").hidden = !$("#where").value;
   if (S.where.trim()){ const n = pool.length; $("#whereN").hidden = false; const c = whereCenter(S.where); $("#whereN").textContent = !c.ll ? `Can't find "${S.where.trim()}" yet. Try a town, neighbourhood, street or postal code.` : `${n} ${n === 1 ? "spot" : "spots"} within ${RADIUS_KM} km of ${c.name}`; } else $("#whereN").hidden = true;
   const wl = whereNames().map(a => `<option value="${esc(a)}"></option>`).join("");
@@ -1093,7 +1199,8 @@ function render(){
             ? `<button class="btn" type="button" data-addplace="${p.placeId}|fav">♥ Favorites</button><button class="btn" type="button" data-addplace="${p.placeId}|try">+ Want to try</button>`
             : `<button class="btn" type="button" data-addlist="1">+ Add to list</button>`;
         })() : ""
-      }</div>${p.confirmed ? (() => { const L = calLinks(p, p.time); return `<div class="locked" role="status">
+      }</div>
+      <div class="acts acts2"><button class="btn" type="button" data-share="1">📤 Share</button>${p.placeId && !p.confirmed ? `<button class="btn ghost" type="button" data-nope="${p.placeId}">🚫 Never show me this</button>` : ""}</div>${p.confirmed ? (() => { const L = calLinks(p, p.time); return `<div class="locked" role="status">
         <p class="lk-h">🎉 You're going to ${esc(p.name)}!</p>
         <p class="lk-s">Saved to <b>Places I&rsquo;ve been</b> in My lists, and it won&rsquo;t come up in your spins again. Pick a time and add it to your calendar so you get a reminder with the address.</p>
         <label class="lk-t">Time <input type="time" id="lkTime" value="${esc(p.time)}"></label>
@@ -1119,6 +1226,19 @@ function render(){
   document.querySelectorAll("nav.tabs a").forEach(a => { if (a.dataset.view === S.view) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   $("#menuNow").textContent = {lists:"My lists", explore:"Explore", map:"Map"}[S.view] || "Menu";
 }
+// "Most loved in Hamilton": places with the most "Loved it" ratings this week (falls back to this month, then all time)
+function renderTrend(){
+  const el = $("#trend"), rows = (S.reviewRows || []).filter(r => r.verdict === "loved");
+  const top = days => { const since = days ? Date.now() - days * 864e5 : 0, m = new Map();
+    rows.forEach(r => { if (since && !(Date.parse(r.at) >= since)) return; m.set(r.placeId, (m.get(r.placeId) || 0) + 1); });
+    return [...m].map(([pid, n]) => [S.places.find(p => p.id === pid), n]).filter(x => x[0]).sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name)).slice(0, 8); };
+  let list = top(7), when = "this week";
+  if (list.length < 3){ list = top(30); when = "this month"; }
+  if (list.length < 3){ list = top(0); when = "so far"; }
+  if (!list.length){ el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `<h3>😍 Most loved in Hamilton ${when}</h3><div class="tr-row">${list.map(([p, n]) => `<button type="button" data-trend="${esc(p.name)}">${esc(p.name)}<i>😍 ${n}</i></button>`).join("")}</div><small>From Takeout Roulette diners' "Loved it" ratings.</small>`;
+}
 function renderExplore(){
   document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === S.f.kind)));
   document.querySelectorAll("[data-price]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.price === S.f.price)));
@@ -1143,6 +1263,7 @@ function renderExplore(){
   $("#nAll").textContent = nAll; $("#nYes").textContent = nYes; $("#nNo").textContent = nAll - nYes;
   $("#beenSum").innerHTML = `You've been to <b>${nYes}</b> of ${nAll} places · ${nAll - nYes} to go`;
   $("#beenBar").style.width = (nAll ? nYes * 100 / nAll : 0) + "%";
+  renderTrend();
   // Verified = the founder has been; for the founder that's their own been list
   const ver = S.founderTried.size ? S.founderTried : SPINS.owner ? tried : null;
   $("#fLegend").hidden = $("#verSeg").hidden = !ver;
@@ -1257,6 +1378,19 @@ document.querySelectorAll("[data-pool]").forEach(b => b.addEventListener("click"
 document.querySelectorAll("form.add").forEach(f => f.addEventListener("submit", e => {
   e.preventDefault(); const inp = f.querySelector("input"); add(f.dataset.list, inp.value); inp.value = ""; inp.focus();
 }));
+/* ---------- Add to Home Screen (installable web app) ---------- */
+let installEvt = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#installBtn").hidden = false; });
+addEventListener("appinstalled", () => { installEvt = null; $("#installBtn").hidden = true; toast("Added! Find Takeout Roulette on your home screen 🎉"); });
+if (isIOS && !standalone()) $("#installBtn").hidden = false;
+$("#installBtn").addEventListener("click", async () => {
+  setMenu(false);
+  if (installEvt){ installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; return; }
+  toast(isIOS ? "In Safari, tap the Share button ⬆️, then \"Add to Home Screen\"." : "Open your browser menu and choose \"Install app\" or \"Add to Home screen\".");
+});
 function setMenu(open){ $("#menu").hidden = !open; $("#menuBtn").setAttribute("aria-expanded", String(open)); }
 $("#menuBtn").addEventListener("click", e => { e.stopPropagation(); setMenu($("#menu").hidden); });
 document.addEventListener("click", e => { if (!e.target.closest(".menu-wrap")) setMenu(false); });
@@ -1269,6 +1403,12 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (d.tipok){ prefs.set("swiped", "1"); render(); return; }
   if (d.addlist){ S.addOpen = true; render(); }
+  else if (d.share) sharePick();
+  else if (d.nope) nopePlace(d.nope);
+  else if (d.unnope){ const it = S.items.find(i => i.id === d.unnope); if (it){ S.items = S.items.filter(i => i !== it); render(); S.store.del(it.id).catch(()=>{}); toast(`${it.name} can come up in spins again`, () => { S.items.push(it); render(); S.store.put(it).catch(()=>{}); }); } }
+  else if (d.skind){ S.sf.kind = d.skind; prefs.set("sf", JSON.stringify(S.sf)); render(); }
+  else if (d.sprice !== undefined){ S.sf.price = +d.sprice; prefs.set("sf", JSON.stringify(S.sf)); render(); }
+  else if (d.trend){ S.f.q = d.trend; $("#q").value = d.trend; renderExplore(); $("#cards").scrollIntoView({behavior: calm() ? "auto" : "smooth", block: "start"}); }
   else if (b.id === "confirm") confirmPick();
   else if (d.idea){ const [l, n] = d.idea.split("|"); add(l, n); }
   else if (d.addplace){ const [pid, l] = d.addplace.split("|"); addPlace(pid, l); }
@@ -1318,6 +1458,7 @@ S.pool = "all"; // Step 2 is just the location box now (Troy, 2026-10-28)
 S.order = saved.order || 0;
 S.view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS.includes(prefs.get("view")) ? prefs.get("view") : "pick";
 S.where = prefs.get("where") || ""; $("#where").value = S.where;
+try { const sf = JSON.parse(prefs.get("sf") || "null"); if (sf) S.sf = {kind: ["all","restaurant","fast"].includes(sf.kind) ? sf.kind : "all", price: [0,1,2,3].includes(sf.price) ? sf.price : 0}; } catch {}
 GATE.ok = !!prefs.get("gateEmail");
 S.store = localStore; setStatus(); render();
 
@@ -1326,7 +1467,7 @@ fetch("/places.json").then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)
-window.__TR = {S, render, SPINS, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus};
+window.__TR = {S, render, SPINS, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
 // The owner unlocks unlimited spins on a device by signing in at /admin
 SPINS.owner = prefs.get("owner") === "1"; render();
 })();
