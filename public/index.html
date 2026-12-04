@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FBF6EC">
+<meta name="theme-color" content="#FFF8F1">
 <meta name="color-scheme" content="light only">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -12,45 +12,45 @@
 <meta name="apple-mobile-web-app-title" content="Takeout">
 <title>Takeout Roulette</title>
 <meta name="description" content="Can't decide what to eat? Tap the button for a local Hamilton takeout spot.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥡</text></svg>">
+<link rel="icon" type="image/png" href="/icons/favicon-64.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@600;700;800;900&family=Figtree:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: phone app, four views (Spin, My lists, Explore, Map) above a floating pill tab bar. Spin is the hero: a 1-2-3 around one roulette-wheel button. Max 560px wide.
    Look: cream ground, bright sky blue as the main colour, paler blues for the second layer, sun / coral / mint as playful pops (they make up the wheel). */
 :root{
-  --bg:#FBF6EC; --bg-top:#FFFDF8; --surface:#FFFFFF; --sunk:#EAF4FD; --line:#EEE6D8;
-  --fg:#16293B; --muted:#65707D;
-  --chili:#4FA8F0; --chili-hi:#BDE2FF; --chili-ink:#0E2A45; --chili-soft:#E1F0FD;
+  --bg:#FFF8F1; --bg-top:#FFFDFA; --surface:#FFFFFF; --sunk:#FFEDE4; --line:#F3E2D5;
+  --fg:#2A1A14; --muted:#7A665C;
+  --chili:#F4643F; --chili-hi:#FFB59F; --chili-ink:#3A1004; --chili-soft:#FFE6DC;
   --herb:#0F8C74; --herb-soft:#DCF4EC;
-  --sun:#FFC83D; --sun-soft:#FFF2CC; --sun-ink:#7A5600;
-  --coral:#FF7A5C; --coral-soft:#FFE7E0; --coral-ink:#B83E22;
+  --sun:#FFC520; --sun-soft:#FFF2CC; --sun-ink:#7A5600;
+  --coral:#4FB3F0; --coral-soft:#E1F2FD; --coral-ink:#0E4A75;
   --slate:#5D6B7A; --slate-soft:#EEF1F4;
   --ticket:#FFFFFF;
-  --shadow-sm:0 1px 2px rgba(22,41,59,.06),0 2px 8px rgba(22,41,59,.06);
-  --shadow:0 1px 2px rgba(22,41,59,.05),0 10px 28px rgba(22,41,59,.09);
+  --shadow-sm:0 1px 2px rgba(70,30,12,.06),0 2px 8px rgba(70,30,12,.06);
+  --shadow:0 1px 2px rgba(70,30,12,.05),0 10px 28px rgba(70,30,12,.09);
   --display:"Gabarito","Avenir Next",system-ui,sans-serif;
   --body:"Figtree",system-ui,-apple-system,"Segoe UI",sans-serif;
   --mono:"DM Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
   --tabs:64px;
 }
 @media (prefers-color-scheme: dark){:root[data-theme="system"]{
-  --bg:#101B26; --bg-top:#16283A; --surface:#1A2836; --sunk:#213447; --line:#2A3D50;
-  --fg:#EEF4FA; --muted:#9FB0C2;
-  --chili:#6CB8F5; --chili-hi:#BDE2FF; --chili-ink:#0B2238; --chili-soft:#1F3954;
+  --bg:#1C1411; --bg-top:#2A1C16; --surface:#2A1E19; --sunk:#36261F; --line:#47332A;
+  --fg:#FBEFE9; --muted:#C3AA9F;
+  --chili:#FF7A57; --chili-hi:#FFB59F; --chili-ink:#2A0C03; --chili-soft:#4A2418;
   --herb:#4FD1B0; --herb-soft:#173A33;
   --sun:#FFD25E; --sun-soft:#3A3220; --sun-ink:#FFDF8A;
-  --coral:#FF9478; --coral-soft:#3D2622; --coral-ink:#FFB4A2;
-  --slate:#B3C0CD; --slate-soft:#253444; --ticket:#1A2836;
+  --coral:#6CC2F5; --coral-soft:#1E3A50; --coral-ink:#BDE2FF;
+  --slate:#B3C0CD; --slate-soft:#253444; --ticket:#2A1E19;
   --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35); color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#101B26; --bg-top:#16283A; --surface:#1A2836; --sunk:#213447; --line:#2A3D50;
-  --fg:#EEF4FA; --muted:#9FB0C2;
-  --chili:#6CB8F5; --chili-hi:#BDE2FF; --chili-ink:#0B2238; --chili-soft:#1F3954;
+  --bg:#1C1411; --bg-top:#2A1C16; --surface:#2A1E19; --sunk:#36261F; --line:#47332A;
+  --fg:#FBEFE9; --muted:#C3AA9F;
+  --chili:#FF7A57; --chili-hi:#FFB59F; --chili-ink:#2A0C03; --chili-soft:#4A2418;
   --herb:#4FD1B0; --herb-soft:#173A33;
   --sun:#FFD25E; --sun-soft:#3A3220; --sun-ink:#FFDF8A;
-  --coral:#FF9478; --coral-soft:#3D2622; --coral-ink:#FFB4A2;
-  --slate:#B3C0CD; --slate-soft:#253444; --ticket:#1A2836;
+  --coral:#6CC2F5; --coral-soft:#1E3A50; --coral-ink:#BDE2FF;
+  --slate:#B3C0CD; --slate-soft:#253444; --ticket:#2A1E19;
   --shadow-sm:0 1px 2px rgba(0,0,0,.3); --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 28px rgba(0,0,0,.35); color-scheme:dark}
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 *{box-sizing:border-box}
@@ -70,7 +70,7 @@ a{color:inherit}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .brand{font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.01em;margin:0;display:flex;align-items:center;gap:8px}
 .brand span{color:var(--chili)}
-.brand .mark{width:22px;height:22px;border-radius:50%;flex:none;background:conic-gradient(var(--sun) 0 25%,var(--coral) 0 50%,var(--herb) 0 75%,var(--chili) 0);box-shadow:inset 0 0 0 4px var(--surface),var(--shadow-sm)}
+.brand .mark{width:30px;height:30px;flex:none;background:url(/icons/logo-128.png) center/contain no-repeat;filter:drop-shadow(0 2px 4px rgba(70,30,12,.18))}
 .status{font-size:11px;font-weight:600;color:var(--muted);background:var(--surface);box-shadow:var(--shadow-sm);border-radius:999px;padding:4px 10px;text-align:right}
 h2{font-family:var(--display);font-weight:800;font-size:32px;line-height:1.05;letter-spacing:-.015em;margin:0;text-wrap:balance}
 h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
@@ -81,11 +81,11 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 #view-pick{flex:1;justify-content:center}
 .hero{display:flex;flex-direction:column;align-items:center;gap:20px;text-align:center;padding-block:4px}
 .hero .q{font-family:var(--display);font-weight:900;font-size:clamp(34px,10vw,46px);line-height:1;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.hero .q mark{display:inline-block;background:var(--sun);color:#16293B;padding:.02em .22em .08em;margin:0 .04em 0 .02em;border-radius:.28em;transform:rotate(-2.5deg);box-shadow:0 .08em 0 #E0A800;line-height:1.05}
+.hero .q mark{display:inline-block;background:var(--sun);color:#2A1A14;padding:.02em .22em .08em;margin:0 .04em 0 .02em;border-radius:.28em;transform:rotate(-2.5deg);box-shadow:0 .08em 0 #D99A00;line-height:1.05}
 .step{width:100%;display:flex;flex-direction:column;align-items:center;gap:12px}
 .step-h{margin:0;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--fg)}
 .step-h em{font-style:normal;font-weight:500;color:var(--muted)}
-.num{width:30px;height:30px;border-radius:50%;color:#16293B;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:16px;flex:none;box-shadow:var(--shadow-sm)}
+.num{width:30px;height:30px;border-radius:50%;color:#2A1A14;display:grid;place-items:center;font-family:var(--display);font-weight:900;font-size:16px;flex:none;box-shadow:var(--shadow-sm)}
 .num.n1{background:var(--sun)} .num.n2{background:var(--coral)} .num.n3{background:var(--chili)}
 .foods{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .food{border:0;background:var(--surface);box-shadow:var(--shadow-sm);border-radius:999px;padding:10px 15px;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:7px;transition:transform .15s cubic-bezier(.3,1.6,.5,1),background .15s,box-shadow .15s}
@@ -232,7 +232,7 @@ ul.items li.gone{transition:height .2s ease,opacity .2s;opacity:0}
 .toast{position:fixed;left:50%;bottom:calc(var(--tabs) + 30px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:6;
   background:var(--fg);color:var(--bg);border-radius:999px;padding:10px 12px 10px 18px;display:flex;gap:14px;align-items:center;font-size:14px;font-weight:600;max-width:calc(100% - 32px);transition:transform .25s cubic-bezier(.3,1.6,.5,1),opacity .2s;box-shadow:var(--shadow)}
 .toast.on{transform:translate(-50%,0);opacity:1;pointer-events:auto}
-.toast button{border:0;background:var(--sun);color:#16293B;border-radius:999px;font-weight:800;padding:5px 12px;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+.toast button{border:0;background:var(--sun);color:#2A1A14;border-radius:999px;font-weight:800;padding:5px 12px;text-transform:uppercase;letter-spacing:.04em;font-size:12px}
 .toast button[hidden]{display:none}
 .nm{flex:1 1 140px;min-width:0;display:flex;flex-direction:column}
 .nm b{font-weight:700;overflow-wrap:anywhere}
@@ -346,7 +346,7 @@ button.tried:hover{filter:brightness(.96)}
 .card .tags{display:flex;flex-wrap:wrap;gap:6px}
 .card .tried.yes{background:var(--herb-soft);color:var(--herb)}
 .card .tried.nope{background:var(--coral-soft);color:var(--coral-ink)}
-.card .sub .truck{background:var(--sun);color:#16293B;font-weight:700;padding:1px 9px;border-radius:999px}
+.card .sub .truck{background:var(--sun);color:#2A1A14;font-weight:700;padding:1px 9px;border-radius:999px}
 @media (prefers-reduced-motion:reduce){.hero .q mark,.go.hello{animation:none}}
 @media (prefers-reduced-motion:reduce){.go,.go.idle,.go.spin:disabled,.ticket.landed,.food,.btn,.card{animation:none;transition:none}}
 
@@ -379,7 +379,7 @@ nav.tabs .acct-item{display:flex;align-items:center;gap:12px;padding:12px 14px;b
 nav.tabs .acct-item svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.acct-item:hover,nav.tabs a.acct-item:hover{background:var(--sunk)}
 nav.tabs .acct-who{border-top:1px solid var(--line);border-radius:0;margin-top:4px;padding-top:14px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
-nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);color:#16293B;border-radius:999px;padding:1px 8px;font-size:11px}
+nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);color:#2A1A14;border-radius:999px;padding:1px 8px;font-size:11px}
 #menu > button#acctIn{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px;padding-top:14px}
 </style>
 
@@ -637,12 +637,12 @@ function shareCard(p){
   const B = 560 + (lines.length - 1) * 112 + 90 + 64 + 110, H = B + 250; c.width = W; c.height = H;
   const x = c.getContext("2d");
   const font = (w, z, f) => `${w} ${z}px ${f === "m" ? '"DM Mono",monospace' : f === "b" ? "Figtree,system-ui,sans-serif" : 'Gabarito,system-ui,sans-serif'}`;
-  x.fillStyle = "#FBF6EC"; x.fillRect(0, 0, W, H);
-  const g = x.createRadialGradient(W * .8, 0, 50, W * .8, 0, 900); g.addColorStop(0, "#DCEEFD"); g.addColorStop(1, "rgba(251,246,236,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#FFF8F1"; x.fillRect(0, 0, W, H);
+  const g = x.createRadialGradient(W * .8, 0, 50, W * .8, 0, 900); g.addColorStop(0, "#FFE6DC"); g.addColorStop(1, "rgba(255,248,241,0)"); x.fillStyle = g; x.fillRect(0, 0, W, H);
   // logo wheel
-  [["#FFC83D", 0], ["#FF7A5C", .5], ["#0F8C74", 1], ["#4FA8F0", 1.5]].forEach(([col, a]) => { x.beginPath(); x.moveTo(140, 150); x.arc(140, 150, 56, (a - .5) * Math.PI, a * Math.PI); x.closePath(); x.fillStyle = col; x.fill(); });
+  [["#FFC520", 0], ["#4FB3F0", .5], ["#0F8C74", 1], ["#F4643F", 1.5]].forEach(([col, a]) => { x.beginPath(); x.moveTo(140, 150); x.arc(140, 150, 56, (a - .5) * Math.PI, a * Math.PI); x.closePath(); x.fillStyle = col; x.fill(); });
   x.beginPath(); x.arc(140, 150, 22, 0, 7); x.fillStyle = "#fff"; x.fill();
-  x.fillStyle = "#16293B"; x.font = font(800, 64); x.fillText("Takeout", 220, 172); const tw = x.measureText("Takeout ").width; x.fillStyle = "#4FA8F0"; x.fillText("Roulette", 220 + tw, 172);
+  x.fillStyle = "#2A1A14"; x.font = font(800, 64); x.fillText("Takeout", 220, 172); const tw = x.measureText("Takeout ").width; x.fillStyle = "#F4643F"; x.fillText("Roulette", 220 + tw, 172);
   // ticket
   const L = 90, R = W - 90;
   x.fillStyle = "#fff"; x.shadowColor = "rgba(22,41,59,.12)"; x.shadowBlur = 40; x.shadowOffsetY = 14;
@@ -650,14 +650,14 @@ function shareCard(p){
   x.fillStyle = "#FFF2CC"; x.beginPath(); x.roundRect ? x.roundRect(L + 60, 350, 560, 72, 36) : x.rect(L + 60, 350, 560, 72); x.fill();
   x.fillStyle = "#7A5600"; x.font = font(700, 32, "b"); x.fillText("TONIGHT WE'RE EATING AT", L + 92, 398);
   // name, wrapped
-  x.fillStyle = "#16293B"; x.font = font(900, 104); let y = 560;
+  x.fillStyle = "#2A1A14"; x.font = font(900, 104); let y = 560;
   lines.forEach((t, i) => { x.fillText(t, L + 60, y); y += i < lines.length - 1 ? 112 : 90; });
   x.fillStyle = "#65707D"; x.font = font(500, 40, "b");
   const addr = (p.address || "").replace(/,\s*ON\b.*$/, ""); if (addr){ x.fillText("📍 " + addr.slice(0, 40), L + 60, y); y += 64; }
   if (pl) x.fillText(`${pl.rating == null ? "New spot" : "★ " + pl.rating.toFixed(1) + " on Google"} · ${"$".repeat(pl.price)} · ${pl.cuisine}`.slice(0, 44), L + 60, y);
-  x.fillStyle = "#16293B"; x.font = font(800, 46); x.textAlign = "center";
+  x.fillStyle = "#2A1A14"; x.font = font(800, 46); x.textAlign = "center";
   x.fillText("Can't decide? Spin for yours 🎡", W / 2, H - 150);
-  x.fillStyle = "#4FA8F0"; x.font = font(700, 40, "b"); x.fillText(location.host || "takeout-roulette.vercel.app", W / 2, H - 90);
+  x.fillStyle = "#F4643F"; x.font = font(700, 40, "b"); x.fillText(location.host || "takeout-roulette.vercel.app", W / 2, H - 90);
   return c;
 }
 async function sharePick(){
@@ -1027,7 +1027,7 @@ function confetti(){
   const dpr = window.devicePixelRatio || 1;
   c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr);
   const cs = getComputedStyle(document.documentElement);
-  const cols = ["--chili","--chili-hi","--herb","--fg","--chili-soft"].map(v => cs.getPropertyValue(v).trim() || "#6FA3D0");
+  const cols = ["--chili","--chili-hi","--herb","--fg","--chili-soft"].map(v => cs.getPropertyValue(v).trim() || "#F4643F");
   const b = $("#go").getBoundingClientRect(), ox = b.left + b.width / 2, oy = b.top + b.height / 2;
   const bits = Array.from({length: 90}, () => ({x: ox, y: oy, vx: (Math.random() - .5) * 13, vy: -Math.random() * 13 - 4, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: cols[Math.floor(Math.random() * cols.length)]}));
   let f = 0;
