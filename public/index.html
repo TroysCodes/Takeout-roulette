@@ -1587,7 +1587,8 @@ const saved = local.load();
 S.items = Array.isArray(saved.items) ? saved.items : [];
 S.pool = "all"; // Step 2 is just the location box now (Troy, 2026-10-28)
 S.order = saved.order || 0;
-S.view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS.includes(prefs.get("view")) ? prefs.get("view") : "pick";
+// Always open on the Home (spin) screen, never where the person left off (Troy 2026-12-05)
+S.view = "pick"; if (location.hash && location.hash !== "#pick") { try { history.replaceState(null, "", location.pathname + location.search + "#pick"); } catch {} }
 S.city = CITIES[prefs.get("city")] ? prefs.get("city") : null;
 S.where = prefs.get("where") || ""; if (S.where === "Near me") S.where = ""; $("#where").value = S.where;
 try { const sf = JSON.parse(prefs.get("sf") || "null"); if (sf) S.sf = {kind: ["all","restaurant","fast"].includes(sf.kind) ? sf.kind : "all", price: [0,1,2,3].includes(sf.price) ? sf.price : 0}; } catch {}
