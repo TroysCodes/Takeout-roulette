@@ -197,6 +197,14 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .gate .agree{display:flex;gap:10px;align-items:flex-start;text-align:left;font-size:14px;line-height:1.4;color:var(--fg);cursor:pointer;margin:2px 4px}
 .gate .agree input{appearance:auto;-webkit-appearance:checkbox;width:20px;height:20px;flex:none;margin:1px 0 0;padding:0;box-shadow:none;accent-color:var(--chili);border-radius:4px}
 .gate .agree a{color:inherit;font-weight:700}
+.city-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:-2px 0 10px;font-size:14px;color:var(--muted)}
+.city-line b{color:var(--fg)}
+.city-line button{border:0;background:none;color:var(--chili);font:inherit;font-weight:800;padding:2px 4px;cursor:pointer;text-decoration:underline}
+.loc .cities{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
+.loc .cities button{border:0;border-radius:999px;padding:11px 10px;font:inherit;font-weight:800;background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 2px var(--line);cursor:pointer}
+.loc .cities button.hint{box-shadow:inset 0 0 0 2.5px var(--chili);background:var(--chili-soft)}
+.loc .or{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
+.loc .loc-msg{font-weight:700;color:var(--fg)}
 .su-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .su-text{width:100%;min-height:90px;border:0;border-radius:14px;padding:10px 12px;margin-bottom:10px;font:13px/1.5 var(--mono,monospace);background:var(--surface);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--line)}
 .signups{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -415,6 +423,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
       </div>
       <div class="step">
         <p class="step-h"><span class="num n2">2</span>Pick from where?</p>
+        <p class="city-line" id="cityLine" hidden>📍 Spinning in <b id="cityName"></b><button type="button" id="cityChange">Change city</button></p>
         <div class="crave where">
           <div class="box"><span class="pin" aria-hidden="true">📍</span><input id="where" type="search" placeholder="Anywhere, or type an area or street" autocomplete="off" enterkeyhint="go" aria-label="Type a location, like Dundas or Locke St" role="combobox" aria-autocomplete="list" aria-controls="whereSug" aria-expanded="false">
           <button class="clear" type="button" id="whereClear" aria-label="Clear location" hidden>×</button>
@@ -447,7 +456,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   <!-- Lists -->
   <section class="view" id="view-lists" aria-label="Lists" hidden>
     <h2>Your lists</h2>
-    <p class="lede">Add foods or Hamilton restaurants. Tap any item to edit it.</p>
+    <p class="lede">Add foods or local restaurants. Tap any item to edit it.</p>
     <p class="swipe-tip" id="swipeTip">← Swipe an item left to delete it. <button type="button" data-tipok="1">Got it</button></p>
 
     <div class="list">
@@ -490,9 +499,9 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   </section>
 
   <!-- Explore -->
-  <section class="view" id="view-explore" aria-label="Explore Hamilton" hidden>
-    <h2>Explore Hamilton</h2>
-    <p class="lede">Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook. No big chains. Add any of them to your lists and Takeout can pick them.</p>
+  <section class="view" id="view-explore" aria-label="Explore" hidden>
+    <h2 id="exploreH">Explore Hamilton</h2>
+    <p class="lede"><span id="exploreWhere">Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook.</span> No big chains. Add any of them to your lists and Takeout can pick them.</p>
     <div class="been-box">
       <p class="been-sum" id="beenSum"></p>
       <div class="been-bar" aria-hidden="true"><span id="beenBar"></span></div>
@@ -556,6 +565,18 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
     <p class="gate-fine">Only the owner of this app can see your email. Unsubscribe any time.</p>
   </form>
 </dialog>
+<dialog class="gate loc" id="locDlg" aria-labelledby="locH">
+  <form method="dialog" id="locForm">
+    <div class="gate-wheel" aria-hidden="true">📍</div>
+    <h2 id="locH">Spins near you</h2>
+    <p>Picky uses your location to recommend spots around you. It's only used to find your city and nearby places, and it's never saved or shared.</p>
+    <p class="loc-msg" id="locMsg" role="status" hidden></p>
+    <button class="btn go-green gate-go" type="button" id="locUse">📍 Use my location</button>
+    <p class="or">or pick your city</p>
+    <div class="cities" id="locCities"></div>
+    <p class="gate-fine">More Canadian cities are coming soon.</p>
+  </form>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
 <datalist id="placeNames"></datalist>
 
@@ -569,7 +590,7 @@ const IDEAS = {
   fav: ["Pizza","Burgers","Tacos","Sushi","Chinese","Thai curry","Fried chicken","Burritos"],
   try: ["Ethiopian","Pho","Korean BBQ","Greek gyros","Indian thali","Ramen","Poke bowl","Lebanese"]
 };
-const S = { items: [], places: [], placesState: "loading", pool: "all", craving: "", foods: [], pick: null, order: 0, store: null, view: "pick", editing: null, where: "", sf: {kind: "all", price: 0}, f: {kind:"all", price:0, q:"", area:"", tried:"all", ver:"all"}, founderTried: new Map() };
+const S = { items: [], allPlaces: [], city: null, me: null, places: [], placesState: "loading", pool: "all", craving: "", foods: [], pick: null, order: 0, store: null, view: "pick", editing: null, where: "", sf: {kind: "all", price: 0}, f: {kind:"all", price:0, q:"", area:"", tried:"all", ver:"all"}, founderTried: new Map() };
 const VIEWS = ["pick","lists","explore"]; // Map tab removed at Troy's request; cards keep their Map ↗ links
 
 /* ---------- Storage: local first, account (db) when available ---------- */
@@ -862,6 +883,53 @@ function foodGroups(){
   if (S.craving.trim()) g.push([S.craving.trim(), S.craving.trim()]);
   return g;
 }
+/* ---------- Cities: everyone only sees the places in their own city ---------- */
+const CITIES = {
+  hamilton: {name: "Hamilton", ll: [43.2557, -79.8711], km: 40},
+  toronto: {name: "Toronto", ll: [43.6532, -79.3832], km: 45},
+  vancouver: {name: "Vancouver", ll: [49.2827, -123.1207], km: 40}
+};
+const cityOf = p => p.city || "hamilton";
+const cityName = () => (CITIES[S.city] || {}).name || "your city";
+function nearestCity(ll){
+  let best = null, d = Infinity;
+  Object.entries(CITIES).forEach(([k, c]) => { const x = kmBetween(ll, c.ll); if (x < d){ d = x; best = k; } });
+  return best && d <= CITIES[best].km ? best : null;
+}
+function applyCity(){ S.places = S.city ? S.allPlaces.filter(p => cityOf(p) === S.city) : []; }
+function setCity(k, me){
+  if (!CITIES[k]) return;
+  const changed = k !== S.city;
+  S.city = k; prefs.set("city", k); applyCity();
+  if (me){ S.me = me; S.where = "Near me"; $("#where").value = S.where; prefs.set("where", S.where); }
+  else if (changed){ S.me = null; S.where = ""; $("#where").value = ""; prefs.set("where", ""); }
+  S.pick = null; closeLoc(); render();
+}
+let ipHint = null;
+function openLoc(msg){
+  const m = $("#locMsg"); m.hidden = !msg; m.textContent = msg || "";
+  const paint = () => { $("#locCities").innerHTML = Object.entries(CITIES).map(([k, c]) => `<button type="button" data-city="${k}" class="${k === (S.city || ipHint) ? "hint" : ""}">${esc(c.name)}</button>`).join(""); };
+  paint();
+  if (!ipHint) fetch("/api/where").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
+  const d = $("#locDlg"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+}
+function closeLoc(){ const d = $("#locDlg"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
+$("#locCities").addEventListener("click", e => { const b = e.target.closest("[data-city]"); if (b) setCity(b.dataset.city); });
+$("#locUse").addEventListener("click", () => {
+  const m = $("#locMsg"), btn = $("#locUse");
+  if (!navigator.geolocation){ m.hidden = false; m.textContent = "Your browser can't share a location. Pick your city below."; return; }
+  btn.disabled = true; btn.textContent = "Finding you…";
+  navigator.geolocation.getCurrentPosition(pos => {
+    btn.disabled = false; btn.textContent = "📍 Use my location";
+    const ll = [pos.coords.latitude, pos.coords.longitude], k = nearestCity(ll);
+    if (k) setCity(k, ll);
+    else { m.hidden = false; m.textContent = "Picky isn't in your area yet. Pick a city below to explore it."; }
+  }, () => {
+    btn.disabled = false; btn.textContent = "📍 Use my location";
+    m.hidden = false; m.textContent = "We couldn't get your location. Pick your city below.";
+  }, {timeout: 12000, maximumAge: 600000});
+});
+$("#cityChange").addEventListener("click", () => openLoc());
 // Typed location: find its spot on the map, then keep places within 10 km.
 // Places have no saved coordinates, so each one gets its postal area's centre (FSA), or a hand-placed spot below.
 const RADIUS_KM = 10;
@@ -885,13 +953,14 @@ const ALIASES = {downtown:"Downtown Hamilton","the mountain":"Hamilton Mountain"
   "james north":"James Street North","james st n":"James Street North","ottawa st":"Ottawa Street",concession:"Concession Street","concession st":"Concession Street",
   "barton st e":"Barton Village",limeridge:"Lime Ridge Mall","limeridge mall":"Lime Ridge Mall","hess":"Hess Village","westdale village":"Westdale"};
 const fsaOf = a => ((a || "").toUpperCase().match(/\b(L\d[A-Z])\s?\d[A-Z]\d/) || [])[1];
-function placeLL(pl){ return PLACE_LL[pl.id] || FSA_LL[fsaOf(pl.address)] || (TOWN_LL[areaOf(pl)] || null); }
+function placeLL(pl){ return (Array.isArray(pl.ll) && pl.ll) || PLACE_LL[pl.id] || FSA_LL[fsaOf(pl.address)] || (TOWN_LL[areaOf(pl)] || null); }
 function kmBetween(a, b){ const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLng = (b[1] - a[1]) * r;
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
 const tidy = s => norm(s).replace(/[.,]/g, "").replace(/\bstreet\b/g, "st").replace(/\bnorth\b/g, "n").replace(/\bsouth\b/g, "s").replace(/\beast\b/g, "e").replace(/\bwest\b/g, "w").replace(/\s+/g, " ").trim();
 // Returns {name, ll} for what was typed, or null if we can't place it
 function whereCenter(raw){
   const q = tidy(raw); if (!q) return null;
+  if (q === "near me") return S.me ? {name: "Near me", ll: S.me} : null;
   const known = Object.keys(PLACES_LL).find(k => tidy(k) === q) || ALIASES[q];
   if (known) return {name: known, ll: PLACES_LL[known]};
   const pcq = q.replace(/\s/g, "").toUpperCase();
@@ -976,6 +1045,7 @@ const SPINS = {
 let spinning = false;
 function spin(){
   if (spinning) return;
+  if (!S.city && S.placesState === "ready"){ openLoc(); return; }
   // Everyone gets FREE spins before being asked for an email (the website asks for an account instead)
   if (!GATE.ok && SPINS.used() >= FREE && !SPINS.upsell){ openGate(); return; }
   if (!SPINS.left()){
@@ -1050,7 +1120,7 @@ const mapsUrl = it => "https://www.google.com/maps/search/?api=1&query=" + encod
 const where = it => it.address || it.place || "Any " + it.name + " place";
 const dollars = p => p ? `${"$".repeat(p.price)}<s>${"$".repeat(4 - p.price)}</s>${p.priceSource === "est" ? " est." : ""}` : "";
 // Town from the address, e.g. "16 Sydenham St, Dundas, ON ..." -> Dundas
-const areaOf = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*ON\b/); if (!m) return "Hamilton"; const t = m[1].match(/\(([^)]+)\)/); return t ? t[1] : m[1].trim(); };
+const areaOf = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*(?:ON|BC|AB|QC|MB|SK|NS|NB|NL|PE)\b/); if (!m) return (CITIES[cityOf(p)] || CITIES.hamilton).name; const t = m[1].match(/\(([^)]+)\)/); return t ? t[1] : m[1].trim(); };
 const placeOf = it => it.placeId ? S.places.find(p => p.id === it.placeId) : null;
 
 /* ---------- Render ---------- */
@@ -1130,6 +1200,7 @@ function bindSwipe(fg){
 }
 
 function render(){
+  renderCity();
   const byList = l => S.items.filter(i => i.list === l).sort((a,b)=>(a.addedAt||"").localeCompare(b.addedAt||""));
   for (const list of LISTS){
     const its = byList(list);
@@ -1230,6 +1301,11 @@ function render(){
   $("#menuNow").textContent = {lists:"My lists", explore:"Explore", map:"Map"}[S.view] || "Menu";
 }
 // "Most loved in Hamilton": places with the most "Loved it" ratings this week (falls back to this month, then all time)
+function renderCity(){
+  $("#cityLine").hidden = !S.city; $("#cityName").textContent = cityName();
+  $("#exploreH").textContent = "Explore " + cityName();
+  $("#exploreWhere").textContent = S.city === "hamilton" || !S.city ? "Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook." : `Local, independent restaurants and takeout spots around ${cityName()}, all rated 4 stars or more on Google.`;
+}
 function renderTrend(){
   const el = $("#trend"), rows = (S.reviewRows || []).filter(r => r.verdict === "loved");
   const top = days => { const since = days ? Date.now() - days * 864e5 : 0, m = new Map();
@@ -1240,14 +1316,14 @@ function renderTrend(){
   if (list.length < 3){ list = top(0); when = "so far"; }
   if (!list.length){ el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<h3>😍 Most loved in Hamilton ${when}</h3><div class="tr-row">${list.map(([p, n]) => `<button type="button" data-trend="${esc(p.name)}">${esc(p.name)}<i>😍 ${n}</i></button>`).join("")}</div><small>From Takeout Roulette diners' "Loved it" ratings.</small>`;
+  el.innerHTML = `<h3>😍 Most loved in ${esc(cityName())} ${when}</h3><div class="tr-row">${list.map(([p, n]) => `<button type="button" data-trend="${esc(p.name)}">${esc(p.name)}<i>😍 ${n}</i></button>`).join("")}</div><small>From Takeout Roulette diners' "Loved it" ratings.</small>`;
 }
 function renderExplore(){
   document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === S.f.kind)));
   document.querySelectorAll("[data-price]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.price === S.f.price)));
   const el = $("#cards");
   if (!S.places.length){
-    el.innerHTML = `<p class="empty-note">${S.placesState === "loading" ? "Loading Hamilton places…" : "Couldn't load the restaurants. Refresh to try again."}</p>`;
+    el.innerHTML = `<p class="empty-note">${S.placesState === "loading" ? "Loading places…" : S.placesState === "ready" && !S.city ? "Pick your city first. Tap Change city on the Spin page." : "Couldn't load the restaurants. Refresh to try again."}</p>`;
     return;
   }
   const q = norm(S.f.q);
@@ -1325,7 +1401,10 @@ $("#craveClear").addEventListener("click", () => { S.craving = ""; $("#crave").v
 let sugAt = -1;
 // Suggestions stay inside the City of Hamilton (Burlington and Caledonia are neighbours, not part of it)
 const NOT_HAMILTON = new Set(["Burlington", "Caledonia"]);
-function whereNames(){ return [...new Set([...S.places.map(areaOf), ...Object.keys(PLACES_LL)])].filter(n => !NOT_HAMILTON.has(n)).sort((a, b) => a.localeCompare(b)); }
+function whereNames(){
+  const extra = S.city === "hamilton" ? Object.keys(PLACES_LL) : [];
+  return [...new Set([...(S.me ? ["Near me"] : []), ...S.places.map(areaOf), ...extra])].filter(n => !NOT_HAMILTON.has(n)).sort((a, b) => (b === "Near me") - (a === "Near me") || a.localeCompare(b));
+}
 // Street names from the restaurants' addresses, e.g. "919 Upper Paradise Rd, ..." -> "Upper Paradise Rd"
 const SUFFIX = new Set(["st","street","rd","road","ave","avenue","dr","drive","blvd","hwy","ln","lane","ct","cres","way","pkwy","n","s","e","w","unit"]);
 function streetNames(){
@@ -1475,13 +1554,16 @@ S.items = Array.isArray(saved.items) ? saved.items : [];
 S.pool = "all"; // Step 2 is just the location box now (Troy, 2026-10-28)
 S.order = saved.order || 0;
 S.view = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : VIEWS.includes(prefs.get("view")) ? prefs.get("view") : "pick";
-S.where = prefs.get("where") || ""; $("#where").value = S.where;
+S.city = CITIES[prefs.get("city")] ? prefs.get("city") : null;
+S.where = prefs.get("where") || ""; if (S.where === "Near me") S.where = ""; $("#where").value = S.where;
 try { const sf = JSON.parse(prefs.get("sf") || "null"); if (sf) S.sf = {kind: ["all","restaurant","fast"].includes(sf.kind) ? sf.kind : "all", price: [0,1,2,3].includes(sf.price) ? sf.price : 0}; } catch {}
 GATE.ok = !!prefs.get("gateEmail");
 S.store = localStore; setStatus(); render();
 
 fetch("/places.json").then(r => r.ok ? r.json() : Promise.reject())
-  .then(rows => { S.places = rows.filter(p => p.name && p.address && (typeof p.rating === "number" || p.rating === null)); S.placesState = "ready"; render(); })
+  .then(rows => { S.allPlaces = rows.filter(p => p.name && p.address && (typeof p.rating === "number" || p.rating === null)); applyCity(); S.placesState = "ready"; render();
+    // First visit: tell them we use their location, and let them pick their city
+    if (!S.city) openLoc(); })
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)

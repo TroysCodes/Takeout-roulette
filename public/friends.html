@@ -83,7 +83,7 @@ const store = { get: k => { try { return localStorage.getItem(k) || ""; } catch 
 let member = store.get(memKey), places = new Map(), st = null, timer = null, busy = false;
 const shareUrl = () => location.origin + "/friends?g=" + code;
 const mapsUrl = p => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(p.name + ", " + p.address);
-const town = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*ON\b/); return m ? m[1].trim() : "Hamilton"; };
+const town = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*(?:ON|BC|AB|QC|MB|SK|NS|NB|NL|PE)\b/); return m ? m[1].trim() : ""; };
 const api = (body) => fetch("/api/group", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; });
 const get = () => fetch(`/api/group?code=${code}&member=${member}`, {cache: "no-store"}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; });
 
@@ -155,7 +155,9 @@ async function startNew(){
     <p class="sub" style="margin:8px 0 0;font-size:14px">Tip: on the wheel page, set the food and area first, then tap 👥 Spin with friends.</p></div>`);
   $("#newForm").onsubmit = async e => {
     e.preventDefault();
-    const all = [...places.keys()], pick = [];
+    // Only places in the person's own city (set on the wheel page); Hamilton if none is saved yet
+    const city = store.get("takeout-pref-city") || "hamilton";
+    const all = [...places.values()].filter(p => (p.city || "hamilton") === city).map(p => p.id), pick = [];
     while (pick.length < 8 && all.length) pick.push(all.splice(Math.floor(Math.random() * all.length), 1)[0]);
     try { const r = await api({action: "create", places: pick, name: $("#name").value}); store.set("tr-group-" + r.code, r.member); location.href = "/friends?g=" + r.code; }
     catch (err) { $("#newErr").textContent = err.message; $("#newErr").hidden = false; }
