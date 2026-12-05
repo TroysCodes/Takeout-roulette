@@ -1,6 +1,6 @@
 {
-  "name": "Takeout Roulette",
-  "short_name": "Takeout",
+  "name": "Picky",
+  "short_name": "Picky",
   "description": "Can't decide what to eat? Spin for a local Hamilton spot.",
   "start_url": "/?source=homescreen",
   "scope": "/",

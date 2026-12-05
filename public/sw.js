@@ -1,4 +1,4 @@
-// Takeout Roulette service worker: makes the site installable. Always goes to the network first so
+// Picky service worker: makes the site installable. Always goes to the network first so
 // updates show up right away; only falls back to a saved copy of the page when the phone is offline.
 const CACHE = "tr-shell-v1";
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(["/", "/places.json"])).catch(() => {})); self.skipWaiting(); });

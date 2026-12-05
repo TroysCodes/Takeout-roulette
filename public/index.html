@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Takeout">
-<title>Takeout Roulette</title>
+<meta name="apple-mobile-web-app-title" content="Picky">
+<title>Picky</title>
 <meta name="description" content="Can't decide what to eat? Tap the button for a local Hamilton takeout spot.">
 <link rel="icon" type="image/png" href="/icons/favicon-64.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -436,7 +436,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   </header>
 
   <!-- Takeout -->
-  <section class="view" id="view-pick" aria-label="Takeout">
+  <section class="view" id="view-pick" aria-label="Spin">
     <div class="hero">
       <p class="q">What's for <mark id="dinner" role="button" tabindex="0" aria-label="Dinner: jump to the spin wheel">dinner</mark>?</p>
       <div class="hero-l">
@@ -507,7 +507,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
 
     <div class="list">
       <div class="list-head"><h3>Tried, not for me</h3><span class="count" id="count-tried"></span></div>
-      <p class="hint">Kept here so you remember. Takeout never picks these.</p>
+      <p class="hint">Kept here so you remember. Picky never picks these.</p>
       <ul class="items" id="items-tried"></ul>
       <p class="empty-note" id="empty-tried">Nothing here yet.</p>
     </div>
@@ -531,7 +531,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   <!-- Explore -->
   <section class="view" id="view-explore" aria-label="Explore" hidden>
     <h2 id="exploreH">Explore Hamilton</h2>
-    <p class="lede"><span id="exploreWhere">Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook.</span> No big chains. Add any of them to your lists and Takeout can pick them.</p>
+    <p class="lede"><span id="exploreWhere">Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook.</span> No big chains. Add any of them to your lists and Picky can pick them.</p>
     <div class="ex-side">
     <div class="been-box">
       <p class="been-sum" id="beenSum"></p>
@@ -698,7 +698,7 @@ function shareCard(p){
   // logo wheel
   [["#FFC520", 0], ["#4FB3F0", .5], ["#0F8C74", 1], ["#F4643F", 1.5]].forEach(([col, a]) => { x.beginPath(); x.moveTo(140, 150); x.arc(140, 150, 56, (a - .5) * Math.PI, a * Math.PI); x.closePath(); x.fillStyle = col; x.fill(); });
   x.beginPath(); x.arc(140, 150, 22, 0, 7); x.fillStyle = "#fff"; x.fill();
-  x.fillStyle = "#2A1A14"; x.font = font(800, 64); x.fillText("Takeout", 220, 172); const tw = x.measureText("Takeout ").width; x.fillStyle = "#F4643F"; x.fillText("Roulette", 220 + tw, 172);
+  x.fillStyle = "#F4643F"; x.font = font(800, 64); x.fillText("Picky", 220, 172);
   // ticket
   const L = 90, R = W - 90;
   x.fillStyle = "#fff"; x.shadowColor = "rgba(22,41,59,.12)"; x.shadowBlur = 40; x.shadowOffsetY = 14;
@@ -719,12 +719,12 @@ function shareCard(p){
 async function sharePick(){
   const p = S.pick; if (!p) return;
   const url = location.origin && location.origin !== "null" ? location.origin + "/" : "https://takeout-roulette.vercel.app/";
-  const text = `Tonight we're eating at ${p.name}! 🎡 Picked with Takeout Roulette`;
+  const text = `Tonight we're eating at ${p.name}! 🎡 Picked with Picky`;
   try {
     const blob = await new Promise(r => shareCard(p).toBlob(r, "image/png"));
     const file = blob && new File([blob], "takeout-roulette.png", {type: "image/png"});
     if (file && navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], text: text + " " + url}); return; }
-    if (navigator.share){ await navigator.share({title: "Takeout Roulette", text, url}); return; }
+    if (navigator.share){ await navigator.share({title: "Picky", text, url}); return; }
     if (blob){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "takeout-roulette.png"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
     try { await navigator.clipboard.writeText(text + " " + url); toast("Picture saved and link copied. Paste it anywhere!"); } catch { toast("Picture saved. Share it anywhere!"); }
   } catch (e) { if (e && e.name !== "AbortError") toast("Couldn't open sharing on this device."); }
@@ -755,7 +755,7 @@ function calLinks(p, t){
   if (where) lines.push(`Address: ${where}`);
   if (pl) lines.push(`${pl.rating == null ? "New spot" : "★ " + pl.rating.toFixed(1) + " on Google"} · ${"$".repeat(pl.price)} · ${pl.cuisine}`);
   if (truckUrl(pl)) lines.push(`Food truck, check today's spot: ${truckUrl(pl)}`);
-  lines.push(`Map: ${mapsUrl(p)}`, "", "Picked with Takeout Roulette");
+  lines.push(`Map: ${mapsUrl(p)}`, "", "Picked with Picky");
   const body = lines.join("\n");
   let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch {}
   const g = "https://calendar.google.com/calendar/render?" + new URLSearchParams({action:"TEMPLATE", text:title, dates:`${stamp(start)}/${stamp(end)}`, details:body, location:where, ...(tz ? {ctz:tz} : {})});
@@ -852,10 +852,10 @@ function setReviews(rows){
 }
 function crowd(pid, max, always){
   const s = S.reviews && S.reviews.get(pid);
-  if (!s) return always ? `<div class="crowd"><b>Takeout Roulette diners</b> <small>No ratings yet. Been here? Be the first.</small></div>` : "";
+  if (!s) return always ? `<div class="crowd"><b>Picky diners</b> <small>No ratings yet. Been here? Be the first.</small></div>` : "";
   const parts = [["loved","😍"],["ok","🙂"],["nope","👎"]].filter(([k]) => s[k]).map(([k, e]) => `${e} ${s[k]}`).join(" · ");
   const quotes = s.comments.slice(0, max).map(c => `<q>${esc(c.c)}</q>`).join("");
-  return `<div class="crowd"><b>Takeout Roulette diners</b> <span>${parts}</span> <small>(${s.n} rating${s.n === 1 ? "" : "s"})</small>${quotes}</div>`;
+  return `<div class="crowd"><b>Picky diners</b> <span>${parts}</span> <small>(${s.n} rating${s.n === 1 ? "" : "s"})</small>${quotes}</div>`;
 }
 // Owner-only reviews & stats, separate from the email sign-ups
 function renderReviewAdmin(){
@@ -944,7 +944,7 @@ function openLoc(msg){
   const m = $("#locMsg"); m.hidden = !msg; m.textContent = msg || "";
   const paint = () => { $("#locCities").innerHTML = Object.entries(CITIES).map(([k, c]) => `<button type="button" data-city="${k}" class="${k === (S.city || ipHint) ? "hint" : ""}">${esc(c.name)}</button>`).join(""); };
   paint();
-  if (!ipHint) fetch("/api/where").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
+  if (!ipHint) fetch("/api/health?where=1").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
   const d = $("#locDlg"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");
 }
 function closeLoc(){ const d = $("#locDlg"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
@@ -1350,7 +1350,7 @@ function renderTrend(){
   if (list.length < 3){ list = top(0); when = "so far"; }
   if (!list.length){ el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<h3>😍 Most loved in ${esc(cityName())} ${when}</h3><div class="tr-row">${list.map(([p, n]) => `<button type="button" data-trend="${esc(p.name)}">${esc(p.name)}<i>😍 ${n}</i></button>`).join("")}</div><small>From Takeout Roulette diners' "Loved it" ratings.</small>`;
+  el.innerHTML = `<h3>😍 Most loved in ${esc(cityName())} ${when}</h3><div class="tr-row">${list.map(([p, n]) => `<button type="button" data-trend="${esc(p.name)}">${esc(p.name)}<i>😍 ${n}</i></button>`).join("")}</div><small>From Picky diners' "Loved it" ratings.</small>`;
 }
 function renderExplore(){
   document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.kind === S.f.kind)));
@@ -1515,7 +1515,7 @@ const standalone = () => matchMedia("(display-mode: standalone)").matches || nav
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); installEvt = e; $("#installBtn").hidden = false; });
-addEventListener("appinstalled", () => { installEvt = null; $("#installBtn").hidden = true; toast("Added! Find Takeout Roulette on your home screen 🎉"); });
+addEventListener("appinstalled", () => { installEvt = null; $("#installBtn").hidden = true; toast("Added! Find Picky on your home screen 🎉"); });
 if (isIOS && !standalone()) $("#installBtn").hidden = false;
 $("#installBtn").addEventListener("click", async () => {
   setMenu(false);

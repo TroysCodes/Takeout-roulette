@@ -4,6 +4,14 @@ const { redis, URL_KEY, TOKEN_KEY } = require("./_redis");
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
+  // ?where=1: rough location from Vercel's IP lookup, only to suggest the closest Picky city. Nothing is stored.
+  // (Lives here because the Hobby plan allows at most 12 API routes.)
+  if (req.query && req.query.where) {
+    const h = k => { const v = req.headers[k]; return v ? decodeURIComponent(String(v)) : null; };
+    const num = v => (v != null && isFinite(+v) ? +v : null);
+    return res.status(200).json({lat: num(h("x-vercel-ip-latitude")), lng: num(h("x-vercel-ip-longitude")),
+      city: h("x-vercel-ip-city"), region: h("x-vercel-ip-country-region"), country: h("x-vercel-ip-country")});
+  }
   let database = "not connected";
   if (URL_KEY && TOKEN_KEY) {
     try { database = (await redis("PING")) === "PONG" ? "working" : "odd reply"; }
