@@ -390,6 +390,32 @@ nav.tabs button.acct-item:hover,nav.tabs a.acct-item:hover{background:var(--sunk
 nav.tabs .acct-who{border-top:1px solid var(--line);border-radius:0;margin-top:4px;padding-top:14px;color:var(--muted);font-size:13px;font-weight:600;overflow-wrap:anywhere}
 nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);color:#2A1A14;border-radius:999px;padding:1px 8px;font-size:11px}
 #menu > button#acctIn{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px;padding-top:14px}
+/* Computer screens: wider page, spin controls beside the big button. Phones keep the one-column layout. */
+.hero-l,.hero-r,.ex-side,.ex-main{display:contents}
+@media (min-width:1024px){
+  .wrap{max-width:1180px;padding-left:32px;padding-right:32px}
+  .brand .wordmark{height:50px}
+  .hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:56px;row-gap:12px;align-items:start;padding-top:12px}
+  .hero .q{grid-column:1/-1;font-size:64px;margin-bottom:12px}
+  .hero-l,.hero-r{display:flex;flex-direction:column;align-items:center;gap:24px;min-width:0}
+  .hero-l{background:var(--surface);box-shadow:var(--shadow-sm);border-radius:28px;padding:28px 28px 32px}
+  .hero-r{padding-top:8px}
+  .hero-l .crave{width:100%;max-width:440px}
+  .go{width:320px}
+  .friends-btn{margin:0 auto}
+  .ticket{max-width:520px}
+  .ticket .dish{font-size:44px}
+  #view-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 40px;align-items:start}
+  #view-lists > h2,#view-lists > .lede,#view-lists > .swipe-tip{grid-column:1/-1}
+  #view-lists .list{background:var(--surface);box-shadow:var(--shadow-sm);border-radius:24px;padding:20px 22px}
+  #view-explore{display:grid;grid-template-columns:340px minmax(0,1fr);gap:22px 36px;align-items:start}
+  #view-explore > h2,#view-explore > .lede{grid-column:1/-1}
+  .ex-side,.ex-main{display:flex;flex-direction:column;gap:22px;min-width:0}
+  .ex-side{position:sticky;top:calc(var(--top) + 16px);gap:14px}
+  .ex-side .been-box{margin:0}
+  .cards{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+  h2{font-size:44px}
+}
 </style>
 
 <main class="wrap">
@@ -413,6 +439,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   <section class="view" id="view-pick" aria-label="Takeout">
     <div class="hero">
       <p class="q">What's for <mark id="dinner" role="button" tabindex="0" aria-label="Dinner: jump to the spin wheel">dinner</mark>?</p>
+      <div class="hero-l">
       <div class="step">
         <p class="step-h"><span class="num n1">1</span>Pick a food</p>
         <div class="foods" id="foods" role="group" aria-label="Food"></div>
@@ -444,11 +471,14 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
           </div>
         </div>
       </div>
+      </div>
+      <div class="hero-r">
       <p class="step-h"><span class="num n3">3</span>Press the big button!</p>
       <datalist id="cuisineNames"></datalist><datalist id="whereNames"></datalist>
       <button class="go" id="go" type="button"><span><em class="go-l" id="goLabel">Spin!</em><small id="goSub">Pick for me</small></span></button>
       <button class="btn friends-btn" id="friendsBtn" type="button">👥 Spin with friends</button>
       <div class="ticket" id="ticket" aria-live="polite"></div>
+      </div>
     </div>
     <canvas id="confetti" aria-hidden="true"></canvas>
   </section>
@@ -502,6 +532,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   <section class="view" id="view-explore" aria-label="Explore" hidden>
     <h2 id="exploreH">Explore Hamilton</h2>
     <p class="lede"><span id="exploreWhere">Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook.</span> No big chains. Add any of them to your lists and Takeout can pick them.</p>
+    <div class="ex-side">
     <div class="been-box">
       <p class="been-sum" id="beenSum"></p>
       <div class="been-bar" aria-hidden="true"><span id="beenBar"></span></div>
@@ -532,10 +563,13 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
         <button type="button" data-price="3" aria-pressed="false">$$$</button>
       </div>
     </div>
+    </div>
+    <div class="ex-main">
     <div class="trend" id="trend" hidden></div>
     <p class="ecount" id="ecount"></p>
     <div class="cards" id="cards"></div>
-    <p class="src">Ratings are Google star ratings and review counts, collected in October 2026, so they may have changed a little since. Prices marked “est.” are my estimate from the menu style; the rest come from restaurant listings.</p>
+    <p class="src">Ratings are Google star ratings and review counts, collected in late 2026, so they may have changed a little since. Prices marked “est.” are my estimate from the menu style; the rest come from restaurant listings.</p>
+    </div>
   </section>
 
   <!-- Near me -->
