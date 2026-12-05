@@ -416,6 +416,8 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   .cards{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
   h2{font-size:44px}
 }
+.spun-line{margin:-6px 0 0;font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.spun-line button{border:0;background:none;color:var(--chili-ink);font-weight:700;text-decoration:underline;padding:0;font-size:14px}
 </style>
 
 <main class="wrap">
@@ -476,6 +478,7 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
       <p class="step-h"><span class="num n3">3</span>Press the big button!</p>
       <datalist id="cuisineNames"></datalist><datalist id="whereNames"></datalist>
       <button class="go" id="go" type="button"><span><em class="go-l" id="goLabel">Spin!</em><small id="goSub">Pick for me</small></span></button>
+      <p class="spun-line" id="spunLine" hidden></p>
       <button class="btn friends-btn" id="friendsBtn" type="button">👥 Spin with friends</button>
       <div class="ticket" id="ticket" aria-live="polite"></div>
       </div>
@@ -609,6 +612,15 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
+  </form>
+</dialog>
+<dialog class="gate" id="spunDlg" aria-labelledby="spunH">
+  <form method="dialog">
+    <div class="gate-wheel" aria-hidden="true">🤔</div>
+    <h2 id="spunH">You've spun more than 5 times.</h2>
+    <p>Do you want to pick from the places you've already spun?</p>
+    <button class="btn go-green gate-go" type="button" id="spunYes">Yes, pick from those</button>
+    <button class="gate-later" type="button" id="spunNo">No, keep spinning everything</button>
   </form>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
@@ -1077,6 +1089,27 @@ const SPINS = {
   take(){ if (!this.owner) prefs.set(this.key(), String(this.used() + 1)); }
 };
 let spinning = false;
+/* ---------- Accounts: after 5 spins in a day, offer to pick from the places already spun (Troy 2026-12-05) ---------- */
+const SPUN = {
+  key: () => "spun-" + new Date().toLocaleDateString("en-CA"),
+  list(){ try { const a = JSON.parse(prefs.get(this.key()) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } },
+  add(k){ const a = this.list(); if (k && !a.includes(k)){ a.push(k); prefs.set(this.key(), JSON.stringify(a)); } },
+  asked(){ return prefs.get(this.key() + "-asked") === "1"; },
+  setAsked(){ prefs.set(this.key() + "-asked", "1"); },
+  pool(){ const keys = new Set(this.list()); return candidatesAll().filter(c => keys.has(c.key)); }
+};
+S.fromSpun = false;
+function closeSpun(){ const d = $("#spunDlg"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
+$("#spunYes").addEventListener("click", () => { S.fromSpun = true; closeSpun(); render(); spin(); });
+$("#spunNo").addEventListener("click", () => { S.fromSpun = false; closeSpun(); render(); spin(); });
+$("#spunLine").addEventListener("click", e => { if (e.target.closest("[data-spun]")){ S.fromSpun = e.target.closest("[data-spun]").dataset.spun === "1"; render(); } });
+function renderSpun(){
+  const l = $("#spunLine"); if (!l) return;
+  const n = SPUN.pool().length, show = SPINS.account && !SPINS.owner && SPUN.asked() && n > 1;
+  l.hidden = !show; if (!show) return;
+  l.innerHTML = S.fromSpun ? `🔁 Picking from the ${n} places you've spun today <button type="button" data-spun="0">Spin everything</button>`
+    : `<button type="button" data-spun="1">🔁 Pick from the ${n} places you've spun today</button>`;
+}
 function spin(){
   if (spinning) return;
   if (!S.city && S.placesState === "ready"){ openLoc(); return; }
@@ -1084,16 +1117,21 @@ function spin(){
   if (!GATE.ok && SPINS.used() >= FREE && !SPINS.upsell){ openGate(); return; }
   if (!SPINS.left()){
     if (!SPINS.account && SPINS.upsell){ SPINS.upsell(); return; }
-    toast(SPINS.account ? "That's all your spins for today. Come back tomorrow for more!" : "You've used your free spins! Sign up for unlimited spins."); render(); return;
+    toast(SPINS.account ? "That's all your spins for today. Come back tomorrow for more!" : "You're too picky! Sign up for unlimited spins."); render(); return;
   }
-  const pool = candidates(); if (!pool.length) return;
+  // Accounts: on the 6th spin of the day, ask once whether to pick from the places already spun
+  if (SPINS.account && !SPINS.owner && !SPUN.asked() && SPINS.used() >= 5 && SPUN.pool().length > 1){
+    SPUN.setAsked(); const d = $("#spunDlg"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", ""); return;
+  }
+  if (S.fromSpun && SPUN.pool().length < 2) S.fromSpun = false;
+  const pool = S.fromSpun ? SPUN.pool() : candidates(); if (!pool.length) return;
   SPINS.take();
   const choices = pool.length > 1 && S.pick ? pool.filter(c => c.key !== S.pick.key) : pool;
   const it = choices[Math.floor(Math.random() * choices.length)];
   const g = $("#go"); g.classList.remove("spin"); void g.offsetWidth; g.classList.add("spin");
   const land = () => {
     spinning = false; $("#go").disabled = false;
-    S.order += 1; S.pick = {...it, at: new Date()}; S.addOpen = false;
+    S.order += 1; S.pick = {...it, at: new Date()}; S.addOpen = false; SPUN.add(it.key);
     local.save(); render();
     const t = $("#ticket"); t.classList.remove("landed"); void t.offsetWidth; t.classList.add("landed");
     if (!calm()) confetti();
@@ -1234,7 +1272,7 @@ function bindSwipe(fg){
 }
 
 function render(){
-  renderCity();
+  renderCity(); renderSpun();
   const byList = l => S.items.filter(i => i.list === l).sort((a,b)=>(a.addedAt||"").localeCompare(b.addedAt||""));
   for (const list of LISTS){
     const its = byList(list);
@@ -1272,7 +1310,7 @@ function render(){
   const again = !!S.pick && (left > 0 || canUp) && pool.length > 0;
   $("#goLabel").textContent = again ? "Spin again" : "Spin!";
   $("#go").classList.toggle("again", again);
-  $("#goSub").innerHTML = !left && !canUp ? `<i>That's it for today</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for more spins"}</i>`
+  $("#goSub").innerHTML = !left && !canUp ? `<i>You're too picky!</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for unlimited spins"}</i>`
     : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<i>Not feeling it? Try your luck again</i>`)
     : pool.length ? `<b>${pool.length.toLocaleString()}</b><i>${what} to choose from${pool.some(x => x.fusion) ? `, ${pool.filter(x => x.fusion).length} fusion` : ""}</i>${tally}`
     : `<i>${S.sf.kind !== "all" || S.sf.price ? "No spots match those filters. Try Either or Any price" : S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;

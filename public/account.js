@@ -42,9 +42,9 @@ document.body.insertAdjacentHTML("beforeend", `
   </form>
 </dialog>`);
 // Signed out: 1 spin a day; pressing Spin after it offers an account for 3
-T.SPINS.upsell = () => openAcct("signup", "You've used your free spins! Sign up for unlimited spins. Your lists, visits and ratings come with you too.");
-function openAcct(mode, sub){
-  A.mode = mode || "login"; paintAcct(); $("#acctSub").textContent = sub || "Your lists, visits and ratings follow you to any device."; showPw(false); $("#acctErr").hidden = true;
+T.SPINS.upsell = () => openAcct("signup", "Sign up for unlimited spins. Your lists, visits and ratings come with you too.", "You're too picky! 😜");
+function openAcct(mode, sub, head){
+  A.mode = mode || "login"; paintAcct(); if (head) $("#acctH").textContent = head; $("#acctSub").textContent = sub || "Your lists, visits and ratings follow you to any device."; showPw(false); $("#acctErr").hidden = true;
   const d = $("#acct"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");
   setTimeout(() => $("#acctEmail").focus(), 50);
 }
