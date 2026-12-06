@@ -36,6 +36,7 @@ module.exports = async (req, res) => {
     otherDatabaseSettingsFound: names,
     founderEmailSet: !!process.env.FOUNDER_EMAIL,
     adminPasswordSet: !!process.env.ADMIN_PASSWORD,
+    resendKeySet: !!process.env.RESEND_API_KEY,
     accountSteps,
   });
 };
