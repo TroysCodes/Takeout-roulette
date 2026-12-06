@@ -12,6 +12,16 @@ module.exports = async (req, res) => {
     return res.status(200).json({lat: num(h("x-vercel-ip-latitude")), lng: num(h("x-vercel-ip-longitude")),
       city: h("x-vercel-ip-city"), region: h("x-vercel-ip-country-region"), country: h("x-vercel-ip-country")});
   }
+  // ?resend=1: asks Resend whether pickyeats.ca is verified (domain name + status only, never the key)
+  if (req.query && req.query.resend) {
+    if (!process.env.RESEND_API_KEY) return res.status(200).json({ resendKeySet: false });
+    try {
+      const r = await fetch("https://api.resend.com/domains", { headers: { Authorization: "Bearer " + process.env.RESEND_API_KEY } });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return res.status(200).json({ resendKeySet: true, canListDomains: false, note: String(j.message || j.name || r.status).slice(0, 160) });
+      return res.status(200).json({ resendKeySet: true, domains: (j.data || []).map(d => ({ name: d.name, status: d.status, region: d.region })) });
+    } catch (e) { return res.status(200).json({ resendKeySet: true, error: String(e.message).slice(0, 120) }); }
+  }
   let database = "not connected";
   if (URL_KEY && TOKEN_KEY) {
     try { database = (await redis("PING")) === "PONG" ? "working" : "odd reply"; }
