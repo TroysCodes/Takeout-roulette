@@ -422,6 +422,14 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
 .lists-lock p{margin:0;color:var(--muted);max-width:44ch}
 .lists-lock .gate-later{border:0;background:none;color:var(--muted);text-decoration:underline;font-weight:600}
 body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
+.gate form{position:relative}
+.gate-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border:0;border-radius:50%;background:var(--bg);color:var(--fg);font-size:24px;line-height:1;box-shadow:var(--shadow-sm);cursor:pointer}
+.loc-type{position:relative;text-align:left}
+.loc-type input{width:100%;box-sizing:border-box;text-align:left}
+.loc-sug{list-style:none;margin:6px 0 0;padding:6px;border-radius:18px;background:var(--surface);box-shadow:var(--shadow);max-height:220px;overflow:auto}
+.loc-sug li{padding:10px 12px;border-radius:12px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+.loc-sug li small{color:var(--muted)}
+.loc-sug li:hover,.loc-sug li.on{background:var(--chili-soft)}
 </style>
 
 <main class="wrap">
@@ -615,11 +623,15 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
 </dialog>
 <dialog class="gate loc" id="locDlg" aria-labelledby="locH">
   <form method="dialog" id="locForm">
+    <button class="gate-x" type="button" id="locClose" aria-label="Close">×</button>
     <div class="gate-wheel" aria-hidden="true">📍</div>
     <h2 id="locH">Spins near you</h2>
     <p>Picky uses your location to recommend spots around you. It's only used to find your city and nearby places, and it's never saved or shared.</p>
     <p class="loc-msg" id="locMsg" role="status" hidden></p>
     <button class="btn go-green gate-go" type="button" id="locUse">📍 Use my location</button>
+    <p class="or">or type where you want to eat</p>
+    <div class="loc-type"><input id="locType" type="search" placeholder="City, area or neighbourhood" autocomplete="off" enterkeyhint="go" aria-label="Type a city, area or neighbourhood" aria-controls="locSug">
+    <ul class="loc-sug" id="locSug" role="listbox" aria-label="Places you can pick" hidden></ul></div>
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
@@ -1002,6 +1014,48 @@ $("#locUse").addEventListener("click", () => {
   }, {timeout: 12000, maximumAge: 600000});
 });
 $("#cityChange").addEventListener("click", () => openLoc());
+$("#locClose").addEventListener("click", closeLoc);
+// Typed location in the pop-up: any city, or an area / neighbourhood in one of our cities (Troy 2026-12-05)
+function locIndex(){
+  const out = new Map(); // "name|city" -> {name, city}
+  const put = (name, city) => { if (name && CITIES[city]) out.set(norm(name) + "|" + city, {name, city}); };
+  Object.entries(CITIES).forEach(([k, c]) => put(c.name, k));
+  S.allPlaces.forEach(pl => { const a = areaOf(pl); if (a && !NOT_HAMILTON.has(a)) put(a, cityOf(pl)); });
+  Object.keys(PLACES_LL).forEach(n => { if (!NOT_HAMILTON.has(n)) put(n, "hamilton"); });
+  Object.entries(CITY_HOODS).forEach(([k, h]) => Object.keys(h).forEach(n => put(n, k)));
+  return [...out.values()];
+}
+function locMatches(q){
+  q = norm(q); if (!q) return [];
+  const starts = (n) => norm(n).startsWith(q) || norm(n).split(/[\s-]+/).some(w => w.startsWith(q));
+  const all = locIndex(), city = all.filter(x => norm(x.name) === norm(CITIES[x.city].name));
+  const hit = all.filter(x => starts(x.name)).sort((a, b) => (CITIES[b.city].name === b.name) - (CITIES[a.city].name === a.name) || (norm(b.name).startsWith(q)) - (norm(a.name).startsWith(q)) || a.name.localeCompare(b.name));
+  if (!hit.length) hit.push(...all.filter(x => norm(x.name).includes(q)));
+  return hit.slice(0, 7);
+}
+let locAt = -1;
+function paintLocSug(){
+  const ul = $("#locSug"), m = locMatches($("#locType").value);
+  ul.hidden = !m.length; locAt = Math.min(locAt, m.length - 1);
+  ul.innerHTML = m.map((x, i) => `<li role="option" data-li="${i}" class="${i === locAt ? "on" : ""}"><span>${esc(x.name)}</span><small>${x.name === CITIES[x.city].name ? "City" : esc(CITIES[x.city].name)}</small></li>`).join("");
+  return m;
+}
+function pickLoc(x){
+  if (!x) return;
+  setCity(x.city);
+  if (x.name !== CITIES[x.city].name){ S.where = x.name; $("#where").value = x.name; prefs.set("where", x.name); render(); }
+  $("#locType").value = ""; $("#locSug").hidden = true;
+}
+$("#locType").addEventListener("input", () => { locAt = -1; paintLocSug(); });
+$("#locType").addEventListener("keydown", e => {
+  const m = locMatches(e.target.value);
+  if (e.key === "ArrowDown" && m.length){ e.preventDefault(); locAt = (locAt + 1) % m.length; paintLocSug(); }
+  else if (e.key === "ArrowUp" && m.length){ e.preventDefault(); locAt = (locAt - 1 + m.length) % m.length; paintLocSug(); }
+  else if (e.key === "Enter"){ e.preventDefault();
+    if (m.length) pickLoc(m[Math.max(0, locAt)]);
+    else { const g = $("#locMsg"); g.hidden = false; g.textContent = "We couldn't find that yet. Try a city like Toronto, or an area like Dundas or Kitsilano."; } }
+});
+$("#locSug").addEventListener("mousedown", e => { const li = e.target.closest("[data-li]"); if (li){ e.preventDefault(); pickLoc(locMatches($("#locType").value)[+li.dataset.li]); } });
 // Typed location: find its spot on the map, then keep places within 10 km.
 // Places have no saved coordinates, so each one gets its postal area's centre (FSA), or a hand-placed spot below.
 const RADIUS_KM = 10;
@@ -1030,11 +1084,28 @@ function kmBetween(a, b){ const r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLn
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLng / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
 const tidy = s => norm(s).replace(/[.,]/g, "").replace(/\bstreet\b/g, "st").replace(/\bnorth\b/g, "n").replace(/\bsouth\b/g, "s").replace(/\beast\b/g, "e").replace(/\bwest\b/g, "w").replace(/\s+/g, " ").trim();
 // Returns {name, ll} for what was typed, or null if we can't place it
+// Neighbourhoods in our other cities (approximate centres), so people can type them (Troy 2026-12-05)
+const CITY_HOODS = {
+  toronto: {"Downtown Toronto":[43.651,-79.383],"Queen West":[43.647,-79.405],"King West":[43.644,-79.401],"Kensington Market":[43.655,-79.400],Chinatown:[43.653,-79.398],
+    "Little Italy":[43.655,-79.414],"Little Portugal":[43.648,-79.425],Ossington:[43.648,-79.420],"Dundas West":[43.650,-79.432],Annex:[43.670,-79.405],Yorkville:[43.671,-79.393],
+    "Distillery District":[43.650,-79.359],"St. Lawrence":[43.649,-79.371],"Liberty Village":[43.638,-79.420],Leslieville:[43.663,-79.332],"Riverside":[43.659,-79.349],
+    Danforth:[43.678,-79.350],Greektown:[43.678,-79.350],"The Beaches":[43.671,-79.295],Parkdale:[43.640,-79.437],Roncesvalles:[43.648,-79.449],"Bloor West Village":[43.650,-79.483],
+    "Junction":[43.665,-79.465],"High Park":[43.646,-79.464],"Koreatown":[43.664,-79.418],"Church-Wellesley":[43.665,-79.381],"Midtown":[43.698,-79.397],"Yonge and Eglinton":[43.706,-79.398],
+    "North York":[43.761,-79.411],Scarborough:[43.773,-79.258],Etobicoke:[43.620,-79.514],"East York":[43.691,-79.328],"Harbourfront":[43.639,-79.380],"Financial District":[43.648,-79.381]},
+  vancouver: {"Downtown Vancouver":[49.282,-123.120],Gastown:[49.283,-123.106],Yaletown:[49.276,-123.121],Chinatown:[49.280,-123.100],"West End":[49.285,-123.135],"Coal Harbour":[49.290,-123.123],
+    Kitsilano:[49.267,-123.165],"Main Street":[49.255,-123.101],"Mount Pleasant":[49.263,-123.100],"Commercial Drive":[49.270,-123.069],Fairview:[49.263,-123.130],"South Granville":[49.262,-123.138],
+    "Granville Island":[49.271,-123.134],Strathcona:[49.277,-123.090],"Hastings-Sunrise":[49.280,-123.044],Kerrisdale:[49.234,-123.156],Marpole:[49.210,-123.130],"Point Grey":[49.265,-123.200],
+    Riley:[49.233,-123.100],"Fraser Street":[49.240,-123.090],"Olympic Village":[49.268,-123.111],"North Vancouver":[49.320,-123.072],"Lonsdale":[49.317,-123.072],Burnaby:[49.249,-122.980],
+    Metrotown:[49.226,-123.000],Richmond:[49.166,-123.137],"West Vancouver":[49.328,-123.160]}
+};
+const HOOD_LL = Object.assign({}, ...Object.values(CITY_HOODS));
 function whereCenter(raw){
   const q = tidy(raw); if (!q) return null;
   if (q === "near me") return S.me ? {name: "Near me", ll: S.me} : null;
   const known = Object.keys(PLACES_LL).find(k => tidy(k) === q) || ALIASES[q];
   if (known) return {name: known, ll: PLACES_LL[known]};
+  const hood = Object.keys(HOOD_LL).find(k => tidy(k) === q) || (q.length > 3 && Object.keys(HOOD_LL).find(k => tidy(k).startsWith(q)));
+  if (hood) return {name: hood, ll: HOOD_LL[hood]};
   const pcq = q.replace(/\s/g, "").toUpperCase();
   if (/^L\d[A-Z]/.test(pcq) && FSA_LL[pcq.slice(0, 3)]) return {name: raw.trim().toUpperCase(), ll: FSA_LL[pcq.slice(0, 3)]};
   const part = q.length > 3 && Object.keys(PLACES_LL).find(k => tidy(k).startsWith(q));
@@ -1501,7 +1572,7 @@ let sugAt = -1;
 // Suggestions stay inside the City of Hamilton (Burlington and Caledonia are neighbours, not part of it)
 const NOT_HAMILTON = new Set(["Burlington", "Caledonia"]);
 function whereNames(){
-  const extra = S.city === "hamilton" ? Object.keys(PLACES_LL) : [];
+  const extra = S.city === "hamilton" ? Object.keys(PLACES_LL) : Object.keys(CITY_HOODS[S.city] || {});
   return [...new Set([...(S.me ? ["Near me"] : []), ...S.places.map(areaOf), ...extra])].filter(n => !NOT_HAMILTON.has(n)).sort((a, b) => (b === "Near me") - (a === "Near me") || a.localeCompare(b));
 }
 // Street names from the restaurants' addresses, e.g. "919 Upper Paradise Rd, ..." -> "Upper Paradise Rd"
