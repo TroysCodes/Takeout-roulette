@@ -106,7 +106,7 @@ function syncSpins(left){
 /* ---------- Signed in / out ---------- */
 async function signedIn(user, fresh){
   A.user = user; if (!user) return paintMenu();
-  T.GATE.ok = true; T.prefs.set("gateEmail", user.email);
+  T.GATE.ok = true; T.prefs.set("gateEmail", user.email); T.prefs.set("acct", "1"); // keeps their picks between visits
   T.SPINS.owner = !!user.founder; T.SPINS.account = true;
   T.REV.anon = user.uid;
   const r = await api("/api/me").catch(() => null);
@@ -126,6 +126,7 @@ async function signedIn(user, fresh){
 async function signOut(){
   await api("/api/auth", {method: "POST", body: JSON.stringify({action: "logout"})}).catch(() => {});
   A.user = null; T.S.store = T.localStore; T.S.items = []; T.local.save();
+  try { localStorage.removeItem("takeout-pref-acct"); } catch {}
   T.SPINS.owner = T.prefs.get("owner") === "1"; T.SPINS.account = false;
   try { T.REV.anon = localStorage.getItem("takeout-anon") || ""; } catch {}
   T.setStatus(); paintMenu(); loadFounderTried(); T.render(); T.toast("Signed out");

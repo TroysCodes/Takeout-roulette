@@ -1748,6 +1748,9 @@ S.pool = "all"; // Step 2 is just the location box now (Troy, 2026-10-28)
 S.order = saved.order || 0;
 // Always open on the Home (spin) screen, never where the person left off (Troy 2026-12-05)
 S.view = "pick"; if (location.hash && location.hash !== "#pick") { try { history.replaceState(null, "", location.pathname + location.search + "#pick"); } catch {} }
+// Troy 2026-12-06: without an account, every visit starts fresh (no leftover city, distance, area or filters),
+// so nobody gets confused by choices they forgot they made. Accounts (and the founder) keep theirs.
+if (prefs.get("acct") !== "1" && prefs.get("owner") !== "1") ["city", "km", "where", "sf"].forEach(k => { try { localStorage.removeItem("takeout-pref-" + k); } catch {} });
 S.city = CITIES[prefs.get("city")] ? prefs.get("city") : null;
 S.km = Math.min(40, Math.max(1, +prefs.get("km") || 10));
 S.where = prefs.get("where") || ""; if (S.where === "Near me") S.where = ""; $("#where").value = S.where;
