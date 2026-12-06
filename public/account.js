@@ -43,6 +43,9 @@ document.body.insertAdjacentHTML("beforeend", `
 </dialog>`);
 // Signed out: 1 spin a day; pressing Spin after it offers an account for 3
 T.SPINS.upsell = () => openAcct("signup", "Sign up for unlimited spins. Your lists, visits and ratings come with you too.", "You're too picky! 😜");
+T.NEED_ACCT.prompt = why => openAcct("signup", why + " You also get unlimited spins.", "Make your own lists 📝");
+document.getElementById("listsSignup")?.addEventListener("click", () => openAcct("signup", "Save Favorites, places to try and everywhere you've been. You also get unlimited spins.", "Make your own lists 📝"));
+document.getElementById("listsLogin")?.addEventListener("click", () => openAcct("login"));
 function openAcct(mode, sub, head){
   A.mode = mode || "login"; paintAcct(); if (head) $("#acctH").textContent = head; $("#acctSub").textContent = sub || "Your lists, visits and ratings follow you to any device."; showPw(false); $("#acctErr").hidden = true;
   const d = $("#acct"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");

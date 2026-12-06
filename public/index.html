@@ -418,6 +418,10 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
 }
 .spun-line{margin:-6px 0 0;font-size:14px;color:var(--muted);display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
 .spun-line button{border:0;background:none;color:var(--chili-ink);font-weight:700;text-decoration:underline;padding:0;font-size:14px}
+.lists-lock{background:var(--surface);box-shadow:var(--shadow-sm);border-radius:24px;padding:26px 22px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;grid-column:1/-1}
+.lists-lock p{margin:0;color:var(--muted);max-width:44ch}
+.lists-lock .gate-later{border:0;background:none;color:var(--muted);text-decoration:underline;font-weight:600}
+body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
 </style>
 
 <main class="wrap">
@@ -490,6 +494,13 @@ nav.tabs .acct-who b{display:inline-block;margin-left:6px;background:var(--sun);
   <section class="view" id="view-lists" aria-label="Lists" hidden>
     <h2>Your lists</h2>
     <p class="lede">Add foods or local restaurants. Tap any item to edit it.</p>
+    <div class="lists-lock" id="listsLock" hidden>
+      <div class="gate-wheel" aria-hidden="true">📝</div>
+      <h3>Make your own lists</h3>
+      <p>Create a free account to save Favorites, places you want to try, and everywhere you've been. You also get unlimited spins.</p>
+      <button class="btn go-green" type="button" id="listsSignup">Create a free account 🎉</button>
+      <button class="gate-later" type="button" id="listsLogin">Already have an account? Sign in</button>
+    </div>
     <p class="swipe-tip" id="swipeTip">← Swipe an item left to delete it. <button type="button" data-tipok="1">Got it</button></p>
 
     <div class="list">
@@ -651,7 +662,17 @@ function setStatus(){ $("#status").textContent = S.store && S.store.kind === "ac
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const norm = s => (s||"").trim().toLowerCase();
 const clean = s => (s||"").trim().replace(/\s+/g," ");
+// Only people with an account can make their own lists (Troy 2026-12-05). account.js sets SPINS.account / SPINS.owner
+// and NEED_ACCT.prompt (opens Create account). Returns true when the action was blocked.
+const NEED_ACCT = {prompt: null};
+const hasAcct = () => SPINS.account || SPINS.owner;
+function needAcct(why){
+  if (hasAcct()) return false;
+  if (NEED_ACCT.prompt) NEED_ACCT.prompt(why); else toast("Create a free account to make your own lists.");
+  return true;
+}
 function add(list, name){
+  if (needAcct("Create a free account to make your own lists.")) return;
   name = clean(name);
   if (!name) return;
   if (listed().some(i => norm(i.name) === norm(name))) { flash(name); return; }
@@ -683,6 +704,7 @@ function move(id, list, extra){
 const tried = (id, loved) => move(id, loved ? "fav" : "tried", {triedAt: new Date().toISOString()});
 // "Never show me this": the place goes on the Never show me list and drops out of every spin
 function nopePlace(pid){
+  if (needAcct("Create a free account to hide places from your spins.")) return;
   const p = S.places.find(x => x.id === pid); if (!p) return;
   const have = listed().find(i => i.placeId === pid);
   const was = S.pick;
@@ -742,6 +764,7 @@ async function sharePick(){
   } catch (e) { if (e && e.name !== "AbortError") toast("Couldn't open sharing on this device."); }
 }
 function addPlace(pid, list){
+  if (needAcct("Create a free account to save places to your lists.")) return;
   const p = S.places.find(x => x.id === pid); if (!p) return;
   const have = listed().find(i => i.placeId === pid || norm(i.name) === norm(p.name));
   if (have){ if (have.list !== list) move(have.id, list); else toast(`${p.name} is already in ${LABEL[list]}`); return; }
@@ -776,6 +799,7 @@ function calLinks(p, t){
 }
 // Explore: tapping the status switches been / not been. Not been: removes the visits (Undo brings them back)
 function toggleTried(pid){
+  if (needAcct("Create a free account to keep track of where you've been.")) return;
   const gone = S.items.filter(i => i.placeId === pid && (i.list === "been" || i.list === "tried"));
   if (!gone.length) return markTried(pid);
   S.items = S.items.filter(i => !gone.includes(i)); render();
@@ -784,6 +808,7 @@ function toggleTried(pid){
 }
 // Explore card rating: rates the latest visit (makes one if the place is only in "Tried, not for me")
 function rateFromCard(pid, v){
+  if (needAcct("Create a free account to rate places.")) return;
   const visits = S.items.filter(i => i.placeId === pid && i.list === "been").sort((a, b) => (b.visitedAt || "").localeCompare(a.visitedAt || ""));
   let it = visits.find(i => i.verdict) || visits[0];
   if (!it){
@@ -802,6 +827,7 @@ function markTried(pid){
 }
 function confirmPick(){
   const p = S.pick; if (!p || p.confirmed) return;
+  if (needAcct("Create a free account to save this to Places I've been.")) return;
   const it = {id: uid(), name: p.name, place: "", address: p.address || p.place || "", ...(p.placeId ? {placeId: p.placeId} : {}), list: "been", visitedAt: new Date().toISOString(), addedAt: new Date().toISOString()};
   S.items.push(it); S.pick = {...p, confirmed: it.id, time: defaultTime()};
   render(); S.store.put(it).catch(()=>{});
@@ -1273,6 +1299,7 @@ function bindSwipe(fg){
 
 function render(){
   renderCity(); renderSpun();
+  document.body.classList.toggle("no-acct", !hasAcct()); $("#listsLock").hidden = hasAcct();
   const byList = l => S.items.filter(i => i.list === l).sort((a,b)=>(a.addedAt||"").localeCompare(b.addedAt||""));
   for (const list of LISTS){
     const its = byList(list);
@@ -1571,7 +1598,7 @@ document.addEventListener("click", e => {
   if (b.closest('.fg[data-dragged]')) return;
   const d = b.dataset;
   if (d.tipok){ prefs.set("swiped", "1"); render(); return; }
-  if (d.addlist){ S.addOpen = true; render(); }
+  if (d.addlist){ if (!needAcct("Create a free account to save places to your lists.")){ S.addOpen = true; render(); } }
   else if (d.share) sharePick();
   else if (d.nope) nopePlace(d.nope);
   else if (d.unnope){ const it = S.items.find(i => i.id === d.unnope); if (it){ S.items = S.items.filter(i => i !== it); render(); S.store.del(it.id).catch(()=>{}); toast(`${it.name} can come up in spins again`, () => { S.items.push(it); render(); S.store.put(it).catch(()=>{}); }); } }
@@ -1640,7 +1667,7 @@ fetch("/places.json").then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)
-window.__TR = {S, render, SPINS, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
+window.__TR = {S, render, SPINS, NEED_ACCT, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
 // The owner unlocks unlimited spins on a device by signing in at /admin
 SPINS.owner = prefs.get("owner") === "1"; render();
 })();
