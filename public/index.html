@@ -464,7 +464,7 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
       </div>
       <div class="step">
         <p class="step-h"><span class="num n2">2</span>Pick from where?</p>
-        <p class="city-line" id="cityLine" hidden>📍 Spinning in <b id="cityName"></b><button type="button" id="cityChange">Change city</button></p>
+        <p class="city-line" id="cityLine" hidden>📍 <span id="cityLead">Spinning in</span> <b id="cityName"></b><button type="button" id="cityChange">Change city</button></p>
         <div class="crave where">
           <div class="box"><span class="pin" aria-hidden="true">📍</span><input id="where" type="search" placeholder="Anywhere, or type an area or street" autocomplete="off" enterkeyhint="go" aria-label="Type a location, like Dundas or Locke St" role="combobox" aria-autocomplete="list" aria-controls="whereSug" aria-expanded="false">
           <button class="clear" type="button" id="whereClear" aria-label="Clear location" hidden>×</button>
@@ -1355,7 +1355,8 @@ function render(){
   const pool = candidates();
   const left = SPINS.left();
   const canUp = !left && !SPINS.account && !!SPINS.upsell;
-  if (!spinning) $("#go").disabled = !pool.length || (!left && !canUp);
+  const noCity = !S.city && S.placesState === "ready"; // pressing Spin then opens the city pop-up
+  if (!spinning) $("#go").disabled = !noCity && (!pool.length || (!left && !canUp));
   $("#go").classList.toggle("idle", !S.pick && pool.length > 0 && left > 0);
   const what = S.places.length ? (pool.length === 1 ? "restaurant" : "restaurants") : (pool.length === 1 ? "option" : "options");
   // Spins left are a surprise (Troy): no counts anywhere. When the free spins run out the button still
@@ -1364,7 +1365,7 @@ function render(){
   const again = !!S.pick && (left > 0 || canUp) && pool.length > 0;
   $("#goLabel").textContent = again ? "Spin again" : "Spin!";
   $("#go").classList.toggle("again", again);
-  $("#goSub").innerHTML = !left && !canUp ? `<i>You're too picky!</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for unlimited spins"}</i>`
+  $("#goSub").innerHTML = noCity ? `<i>Pick your city first</i>` : !left && !canUp ? `<i>You're too picky!</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for unlimited spins"}</i>`
     : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<i>Not feeling it? Try your luck again</i>`)
     : pool.length ? `<b>${pool.length.toLocaleString()}</b><i>${what} to choose from${pool.some(x => x.fusion) ? `, ${pool.filter(x => x.fusion).length} fusion` : ""}</i>${tally}`
     : `<i>${S.sf.kind !== "all" || S.sf.price ? "No spots match those filters. Try Either or Any price" : S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;
@@ -1428,7 +1429,9 @@ function render(){
 }
 // "Most loved in Hamilton": places with the most "Loved it" ratings this week (falls back to this month, then all time)
 function renderCity(){
-  $("#cityLine").hidden = !S.city; $("#cityName").textContent = cityName();
+  // Always shown, so someone who closed the location pop-up can still pick a city (Troy 2026-12-05)
+  $("#cityLine").hidden = false; $("#cityLead").textContent = S.city ? "Spinning in" : "No city picked yet"; $("#cityName").textContent = S.city ? cityName() : "";
+  $("#cityChange").textContent = S.city ? "Change city" : "Pick your city";
   $("#exploreH").textContent = "Explore " + cityName();
   $("#exploreWhere").textContent = S.city === "hamilton" || !S.city ? "Local, independent restaurants and takeout spots across Hamilton, Dundas, Ancaster, Stoney Creek, Waterdown and Binbrook." : `Local, independent restaurants and takeout spots around ${cityName()}, all rated 4 stars or more on Google.`;
 }
