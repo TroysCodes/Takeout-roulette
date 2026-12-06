@@ -205,6 +205,12 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .loc .cities button.hint{box-shadow:inset 0 0 0 2.5px var(--chili);background:var(--chili-soft)}
 .loc .or{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
 .loc .loc-msg{font-weight:700;color:var(--fg)}
+.loc .loc-msg{background:color-mix(in srgb,var(--sun,#FFC520) 22%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0 0;font-size:14px;line-height:1.45}
+.loc .loc-msg.flash{animation:locFlash .5s ease}
+@keyframes locFlash{0%,100%{transform:none}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.loc .cities button.pulse{animation:locPulse 1.4s ease 2}
+@keyframes locPulse{50%{transform:scale(1.07);box-shadow:0 0 0 4px color-mix(in srgb,var(--green,#22D16B) 45%,transparent)}}
+@media (prefers-reduced-motion:reduce){.loc .loc-msg.flash,.loc .cities button.pulse{animation:none}}
 .su-acts{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 .su-text{width:100%;min-height:90px;border:0;border-radius:14px;padding:10px 12px;margin-bottom:10px;font:13px/1.5 var(--mono,monospace);background:var(--surface);color:var(--fg);box-shadow:inset 0 0 0 1.5px var(--line)}
 .signups{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -638,8 +644,8 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     <div class="gate-wheel" aria-hidden="true">📍</div>
     <h2 id="locH">Spins near you</h2>
     <p>Picky uses your location to recommend spots around you. It's only used to find your city and nearby places, and it's never saved or shared.</p>
-    <p class="loc-msg" id="locMsg" role="status" hidden></p>
     <button class="btn go-green gate-go" type="button" id="locUse">📍 Use my location</button>
+    <p class="loc-msg" id="locMsg" role="status" hidden></p>
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
@@ -1022,6 +1028,7 @@ $("#locDone").addEventListener("click", () => closeLoc());
 let ipHint = null;
 function openLoc(msg){
   const m = $("#locMsg"); m.hidden = !msg; m.textContent = msg || "";
+  const u = $("#locUse"); if (!u.disabled) u.textContent = "📍 Use my location";
   const paint = () => { $("#locCities").innerHTML = Object.entries(CITIES).map(([k, c]) => `<button type="button" data-city="${k}" class="${k === (S.city || ipHint) ? "hint" : ""}">${esc(c.name)}</button>`).join(""); };
   paint();
   if (!ipHint) fetch("/api/health?where=1").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
@@ -1029,19 +1036,40 @@ function openLoc(msg){
 }
 function closeLoc(){ const d = $("#locDlg"); d.classList.remove("km-on"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
 $("#locCities").addEventListener("click", e => { const b = e.target.closest("[data-city]"); if (b) setCity(b.dataset.city); });
+// Use my location (Troy 2026-12-06: on his phone it seemed to do nothing). Now: a clear reason when it fails,
+// a second try with GPS if the quick try times out, a safety reset if the phone never answers, and the message
+// sits right under the button and flashes so a repeat tap visibly does something.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function locFail(text){
+  const m = $("#locMsg"), btn = $("#locUse");
+  btn.disabled = false; btn.textContent = "📍 Try my location again";
+  m.hidden = false; m.textContent = text; m.classList.remove("flash"); void m.offsetWidth; m.classList.add("flash");
+  const hint = $("#locCities [data-city].hint") || $("#locCities [data-city]"); if (hint) hint.classList.add("pulse");
+}
 $("#locUse").addEventListener("click", () => {
   const m = $("#locMsg"), btn = $("#locUse");
-  if (!navigator.geolocation){ m.hidden = false; m.textContent = "Your browser can't share a location. Pick your city below."; return; }
-  btn.disabled = true; btn.textContent = "Finding you…";
-  navigator.geolocation.getCurrentPosition(pos => {
+  if (!navigator.geolocation || !window.isSecureContext) return locFail("Your browser can't share a location. Tap your city below instead.");
+  btn.disabled = true; btn.textContent = "Finding you…"; m.hidden = true;
+  let done = false;
+  const guard = setTimeout(() => { if (!done){ done = true; locFail("Your phone didn't send a location. Tap your city below, or try again."); } }, 30000);
+  const ok = pos => {
+    if (done) return; done = true; clearTimeout(guard);
     btn.disabled = false; btn.textContent = "📍 Use my location";
     const ll = [pos.coords.latitude, pos.coords.longitude], k = nearestCity(ll);
     if (k){ setCity(k, ll, true); $("#locDlg").classList.add("km-on"); paintLocKm(); }
-    else { m.hidden = false; m.textContent = "Picky isn't in your area yet. Pick a city below to explore it."; }
-  }, () => {
-    btn.disabled = false; btn.textContent = "📍 Use my location";
-    m.hidden = false; m.textContent = "We couldn't get your location. Pick your city below.";
-  }, {timeout: 12000, maximumAge: 600000});
+    else locFail("Picky isn't in your area yet. Pick a city below to explore it.");
+  };
+  const fail = (err, second) => {
+    if (done) return;
+    // A quick (wifi/cell) fix can time out indoors; try once more with GPS before giving up
+    if (!second && err && err.code !== 1){ btn.textContent = "Still looking…"; return navigator.geolocation.getCurrentPosition(ok, e => fail(e, true), {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}); }
+    done = true; clearTimeout(guard);
+    if (err && err.code === 1) locFail(IS_IOS
+      ? "Location is blocked for Picky. To turn it on: Settings › Privacy & Security › Location Services › Safari Websites › While Using, then reload. Or just tap your city below."
+      : "Location is blocked for Picky. Allow it with the 🔒 icon next to the web address, then try again. Or just tap your city below.");
+    else locFail("We couldn't find your location. Tap your city below, or try again.");
+  };
+  navigator.geolocation.getCurrentPosition(ok, e => fail(e, false), {enableHighAccuracy: false, timeout: 10000, maximumAge: 600000});
 });
 $("#cityChange").addEventListener("click", () => openLoc());
 $("#locClose").addEventListener("click", closeLoc);
