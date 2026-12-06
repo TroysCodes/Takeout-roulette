@@ -430,6 +430,15 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
 .loc-sug li{padding:10px 12px;border-radius:12px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
 .loc-sug li small{color:var(--muted)}
 .loc-sug li:hover,.loc-sug li.on{background:var(--chili-soft)}
+.km-row{display:flex;flex-direction:column;gap:6px;align-items:center;width:100%;margin-top:6px;font-size:14px;color:var(--muted)}
+.km-row b{color:var(--fg)}
+input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width:100%;accent-color:var(--chili);height:28px;background:none;box-shadow:none;border:0;padding:0;border-radius:0;margin:0}
+.loc-km{display:none;flex-direction:column;gap:10px}
+.loc.km-on form > :not(.loc-km):not(.gate-x){display:none}
+.loc.km-on .loc-km{display:flex}
+.km-big{margin:0}.km-big b{font-family:var(--display);font-size:40px;color:var(--fg)}
+.km-scale{display:flex;justify-content:space-between;font-size:12px;margin:-6px 0 0}
+.km-n{font-weight:700;color:var(--fg)!important}
 </style>
 
 <main class="wrap">
@@ -470,6 +479,8 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
           <button class="clear" type="button" id="whereClear" aria-label="Clear location" hidden>×</button>
           <ul class="sug" id="whereSug" role="listbox" aria-label="Location suggestions" hidden></ul></div>
           <small class="where-n" id="whereN" hidden></small>
+          <label class="km-row" id="kmRow" hidden><span>🚗 How far will you go? <b id="kmVal">10 km</b></span>
+          <input type="range" id="kmRange" min="1" max="40" step="1" value="10" aria-label="How far you'll travel, in kilometres"></label>
           <div class="sfilters">
             <div class="seg" role="group" aria-label="Type of place">
               <button type="button" data-skind="all" aria-pressed="true">Either</button>
@@ -632,6 +643,16 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
+    <div class="loc-km" id="locKm">
+      <div class="gate-wheel" aria-hidden="true">🚗</div>
+      <h2>How far will you go?</h2>
+      <p>Slide to pick how far you're willing to travel for food.</p>
+      <p class="km-big"><b id="locKmVal">10 km</b></p>
+      <input type="range" id="locKmRange" min="1" max="40" step="1" value="10" aria-label="How far you'll travel, in kilometres">
+      <p class="km-scale"><span>1 km</span><span>40 km</span></p>
+      <p class="km-n" id="locKmN"></p>
+      <button class="btn go-green gate-go" type="button" id="locDone">Start spinning 🎡</button>
+    </div>
   </form>
 </dialog>
 <dialog class="gate" id="spunDlg" aria-labelledby="spunH">
@@ -979,15 +1000,25 @@ function nearestCity(ll){
 }
 function applyCity(){ S.places = S.city ? S.allPlaces.filter(p => cityOf(p) === S.city) : []; }
 const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
-function setCity(k, me){
+function setCity(k, me, keepOpen){
   if (!CITIES[k]) return;
   if (CITY_HOOK.pick) try { CITY_HOOK.pick(k); } catch {}
   const changed = k !== S.city;
   S.city = k; prefs.set("city", k); applyCity();
   if (me){ S.me = me; S.where = "Near me"; $("#where").value = S.where; prefs.set("where", S.where); }
   else if (changed){ S.me = null; S.where = ""; $("#where").value = ""; prefs.set("where", ""); }
-  S.pick = null; closeLoc(); render();
+  S.pick = null; if (!keepOpen) closeLoc(); render();
 }
+// Distance slider (Troy 2026-12-05): people pick how far they'll travel; used for "Near me" and typed areas
+S.km = 10; // restored from prefs on load
+function setKm(v){ S.km = Math.min(40, Math.max(1, Math.round(+v) || 10)); prefs.set("km", String(S.km)); render(); paintLocKm(); }
+function paintLocKm(){
+  $("#locKmVal").textContent = S.km + " km"; if (+$("#locKmRange").value !== S.km) $("#locKmRange").value = S.km;
+  const n = candidates().length; $("#locKmN").textContent = n ? `${n} ${n === 1 ? "spot" : "spots"} within ${S.km} km of you` : `No spots within ${S.km} km yet. Slide further!`;
+}
+$("#kmRange").addEventListener("input", e => setKm(e.target.value));
+$("#locKmRange").addEventListener("input", e => setKm(e.target.value));
+$("#locDone").addEventListener("click", () => closeLoc());
 let ipHint = null;
 function openLoc(msg){
   const m = $("#locMsg"); m.hidden = !msg; m.textContent = msg || "";
@@ -996,7 +1027,7 @@ function openLoc(msg){
   if (!ipHint) fetch("/api/health?where=1").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
   const d = $("#locDlg"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");
 }
-function closeLoc(){ const d = $("#locDlg"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
+function closeLoc(){ const d = $("#locDlg"); d.classList.remove("km-on"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
 $("#locCities").addEventListener("click", e => { const b = e.target.closest("[data-city]"); if (b) setCity(b.dataset.city); });
 $("#locUse").addEventListener("click", () => {
   const m = $("#locMsg"), btn = $("#locUse");
@@ -1005,7 +1036,7 @@ $("#locUse").addEventListener("click", () => {
   navigator.geolocation.getCurrentPosition(pos => {
     btn.disabled = false; btn.textContent = "📍 Use my location";
     const ll = [pos.coords.latitude, pos.coords.longitude], k = nearestCity(ll);
-    if (k) setCity(k, ll);
+    if (k){ setCity(k, ll, true); $("#locDlg").classList.add("km-on"); paintLocKm(); }
     else { m.hidden = false; m.textContent = "Picky isn't in your area yet. Pick a city below to explore it."; }
   }, () => {
     btn.disabled = false; btn.textContent = "📍 Use my location";
@@ -1075,7 +1106,7 @@ function whereCenter(raw){
 }
 function whereTest(raw){
   const c = whereCenter(raw); if (!c) return null;
-  return pl => { const ll = c.ll && placeLL(pl); return !!ll && kmBetween(c.ll, ll) <= RADIUS_KM; };
+  return pl => { const ll = c.ll && placeLL(pl); return !!ll && kmBetween(c.ll, ll) <= S.km; };
 }
 function candidates(){
   const test = whereTest(S.where || "");
@@ -1376,7 +1407,9 @@ function render(){
   document.querySelectorAll("[data-skind]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.skind === S.sf.kind)));
   document.querySelectorAll("[data-sprice]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.sprice === S.sf.price)));
   $("#whereClear").hidden = !$("#where").value;
-  if (S.where.trim()){ const n = pool.length; $("#whereN").hidden = false; const c = whereCenter(S.where); $("#whereN").textContent = !c.ll ? `Can't find "${S.where.trim()}" yet. Try a town, neighbourhood, street or postal code.` : `${n} ${n === 1 ? "spot" : "spots"} within ${RADIUS_KM} km of ${c.name}`; } else $("#whereN").hidden = true;
+  const hasCenter = !!(S.where.trim() && (whereCenter(S.where) || {}).ll);
+  $("#kmRow").hidden = !hasCenter; $("#kmVal").textContent = S.km + " km"; if (+$("#kmRange").value !== S.km) $("#kmRange").value = S.km;
+  if (S.where.trim()){ const n = pool.length; $("#whereN").hidden = false; const c = whereCenter(S.where); $("#whereN").textContent = !c.ll ? `Can't find "${S.where.trim()}" yet. Try a town, neighbourhood, street or postal code.` : `${n} ${n === 1 ? "spot" : "spots"} within ${S.km} km of ${c.name === "Near me" ? "you" : c.name}`; } else $("#whereN").hidden = true;
   const wl = whereNames().map(a => `<option value="${esc(a)}"></option>`).join("");
   if ($("#whereNames").innerHTML !== wl) $("#whereNames").innerHTML = wl;
   renderFoods();
@@ -1688,6 +1721,7 @@ S.order = saved.order || 0;
 // Always open on the Home (spin) screen, never where the person left off (Troy 2026-12-05)
 S.view = "pick"; if (location.hash && location.hash !== "#pick") { try { history.replaceState(null, "", location.pathname + location.search + "#pick"); } catch {} }
 S.city = CITIES[prefs.get("city")] ? prefs.get("city") : null;
+S.km = Math.min(40, Math.max(1, +prefs.get("km") || 10));
 S.where = prefs.get("where") || ""; if (S.where === "Near me") S.where = ""; $("#where").value = S.where;
 try { const sf = JSON.parse(prefs.get("sf") || "null"); if (sf) S.sf = {kind: ["all","restaurant","fast"].includes(sf.kind) ? sf.kind : "all", price: [0,1,2,3].includes(sf.price) ? sf.price : 0}; } catch {}
 GATE.ok = !!prefs.get("gateEmail");
