@@ -978,8 +978,10 @@ function nearestCity(ll){
   return best && d <= CITIES[best].km ? best : null;
 }
 function applyCity(){ S.places = S.city ? S.allPlaces.filter(p => cityOf(p) === S.city) : []; }
+const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
 function setCity(k, me){
   if (!CITIES[k]) return;
+  if (CITY_HOOK.pick) try { CITY_HOOK.pick(k); } catch {}
   const changed = k !== S.city;
   S.city = k; prefs.set("city", k); applyCity();
   if (me){ S.me = me; S.where = "Near me"; $("#where").value = S.where; prefs.set("where", S.where); }
@@ -1366,7 +1368,8 @@ function render(){
   $("#goLabel").textContent = again ? "Spin again" : "Spin!";
   $("#go").classList.toggle("again", again);
   $("#goSub").innerHTML = noCity ? `<i>Pick your city first</i>` : !left && !canUp ? `<i>You're too picky!</i><i class="left">${SPINS.account ? "Come back tomorrow!" : "Sign up for unlimited spins"}</i>`
-    : again ? (SPINS.owner ? `<i class="left">Unlimited spins</i>` : `<i>Not feeling it? Try your luck again</i>`)
+    // After a spin the button still shows how many places it picks from (Troy 2026-12-05)
+    : again ? (n => `<b>${n.toLocaleString()}</b><i>${n === 1 ? "restaurant" : "restaurants"} to choose from</i>`)(S.fromSpun ? SPUN.pool().length : pool.length)
     : pool.length ? `<b>${pool.length.toLocaleString()}</b><i>${what} to choose from${pool.some(x => x.fusion) ? `, ${pool.filter(x => x.fusion).length} fusion` : ""}</i>${tally}`
     : `<i>${S.sf.kind !== "all" || S.sf.price ? "No spots match those filters. Try Either or Any price" : S.where.trim() ? `No matching spots near ${esc(S.where.trim())}` : foodGroups().length ? `No ${esc(foodGroups().map(g => g[0]).join(" or "))} spots here` : S.pool === "all" && S.placesState === "loading" ? "Loading restaurants…" : "Add to your lists first"}</i>`;
   $("#craveClear").hidden = !$("#crave").value;
@@ -1697,7 +1700,7 @@ fetch("/places.json").then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)
-window.__TR = {S, render, SPINS, NEED_ACCT, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
+window.__TR = {S, render, SPINS, NEED_ACCT, CITY_HOOK, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
 // The owner unlocks unlimited spins on a device by signing in at /admin
 SPINS.owner = prefs.get("owner") === "1"; render();
 })();

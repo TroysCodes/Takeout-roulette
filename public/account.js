@@ -156,7 +156,9 @@ if (gateForm && !$("#gateAcct")){
 try {
   const id = localStorage.getItem("takeout-anon"), me = () => T.prefs.get("owner") === "1" || (A.user && A.user.founder);
   if (id && !me()){
-    if (!sessionStorage.getItem("tr-visit")){ sessionStorage.setItem("tr-visit", "1"); api("/api/visit", {method: "POST", body: JSON.stringify({id})}).catch(() => {}); }
+    if (!sessionStorage.getItem("tr-visit")){ sessionStorage.setItem("tr-visit", "1"); api("/api/visit", {method: "POST", body: JSON.stringify({id, city: T.S.city || undefined})}).catch(() => {}); }
+    // City picks (which city people use Picky for). Only the city name is sent, never a location.
+    T.CITY_HOOK.pick = city => { if (!me()) api("/api/visit", {method: "POST", body: JSON.stringify({id, city, pick: true})}).catch(() => {}); };
     // Time on site: count seconds only while the tab is in view; send every 30s and when leaving
     let shown = document.visibilityState === "visible" ? Date.now() : 0, owed = 0;
     const tally = () => { if (shown){ owed += (Date.now() - shown) / 1000; shown = Date.now(); } };

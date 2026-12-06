@@ -78,6 +78,11 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
     <div class="head"><strong>Visitors <small style="font-weight:600;color:var(--muted)">(not counting you)</small></strong><span class="count" id="vMonth"></span></div>
     <div class="stats" id="vStats" style="margin-top:10px"></div>
   </div>
+  <div class="box" id="cityBox" hidden style="margin-bottom:12px">
+    <div class="head"><strong>Cities <small style="font-weight:600;color:var(--muted)">(which city people use Picky for)</small></strong></div>
+    <div class="stats" id="cStats" style="margin-top:10px"></div>
+    <p style="margin:10px 0 0;font-size:13px;color:var(--muted)">People = different browsers that used that city. Picks = times someone chose that city in the location pop-up. Only the city name is counted, never where anyone lives.</p>
+  </div>
   <div class="tabs" id="tabs" role="tablist" hidden>
     <button type="button" role="tab" data-tab="list" aria-selected="true">📬 Email sign-ups</button>
     <button type="button" role="tab" data-tab="rv" aria-selected="false">⭐ Reviews</button>
@@ -138,6 +143,8 @@ async function loadVisits(){
   const dur = x => { x = Math.round(x || 0); return x < 60 ? x + "s" : x < 3600 ? Math.floor(x / 60) + "m " + (x % 60) + "s" : Math.floor(x / 3600) + "h " + Math.floor(x % 3600 / 60) + "m"; };
   $("#vStats").innerHTML = `<div><b>${s.last4 ?? 0}</b><span>visitors in the last 4 hours</span></div><div><b>${s.thisMonth.visitors}</b><span>visitors this month</span></div><div><b>${s.today}</b><span>visitors today</span></div><div><b>${dur(s.todayAvgSecs)}</b><span>avg time per visitor today</span></div><div><b>${dur(s.thisMonth.avgSecs)}</b><span>avg time per visitor this month</span></div><div><b>${dur(s.thisMonth.secs)}</b><span>total time on site this month</span></div><div><b>${s.thisMonth.views}</b><span>visits this month</span></div><div><b>${s.lastMonth.visitors}</b><span>visitors in ${mon(s.last)}</span></div><div><b>${s.accounts}</b><span>accounts</span></div>`;
   $("#visits").hidden = false;
+  const CN = {hamilton: "Hamilton", toronto: "Toronto", vancouver: "Vancouver"}, cs = (s.cities || []).slice().sort((a, b) => b.people - a.people);
+  if (cs.length){ $("#cStats").innerHTML = cs.map(c => `<div><b>${c.peopleMonth}</b><span>${CN[c.city]}: people this month · ${c.people} all time · ${c.picks} picks</span></div>`).join(""); $("#cityBox").hidden = false; }
 }
 let FB = [];
 async function loadFeedback(){

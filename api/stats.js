@@ -23,6 +23,10 @@ module.exports = async (req, res) => {
       lastMonth: { visitors: await n("PFCOUNT", "visitors:" + last), views: await n("GET", "views:" + last) },
       today: vToday, todaySecs: sToday, todayAvgSecs: vToday ? Math.round(sToday / vToday) : 0, last4,
       accounts: await n("HLEN", "users"),
+      // Which city people use Picky for: unique browsers (this month / all time) and how often each city was picked
+      cities: await Promise.all(["hamilton", "toronto", "vancouver"].map(async c => ({ city: c,
+        peopleMonth: await n("PFCOUNT", `citypeople:${c}:${month}`), people: await n("PFCOUNT", `citypeople:${c}`),
+        picksMonth: await n("HGET", "citypicks:" + month, c), picks: await n("HGET", "citypicks", c) }))),
     });
   } catch (e) {
     res.status(500).json({ error: e.message });
