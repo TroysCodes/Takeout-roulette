@@ -629,9 +629,6 @@ body.no-acct #view-lists .list,body.no-acct #swipeTip{display:none}
     <p>Picky uses your location to recommend spots around you. It's only used to find your city and nearby places, and it's never saved or shared.</p>
     <p class="loc-msg" id="locMsg" role="status" hidden></p>
     <button class="btn go-green gate-go" type="button" id="locUse">📍 Use my location</button>
-    <p class="or">or type where you want to eat</p>
-    <div class="loc-type"><input id="locType" type="search" placeholder="City, area or neighbourhood" autocomplete="off" enterkeyhint="go" aria-label="Type a city, area or neighbourhood" aria-controls="locSug">
-    <ul class="loc-sug" id="locSug" role="listbox" aria-label="Places you can pick" hidden></ul></div>
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
@@ -1015,47 +1012,6 @@ $("#locUse").addEventListener("click", () => {
 });
 $("#cityChange").addEventListener("click", () => openLoc());
 $("#locClose").addEventListener("click", closeLoc);
-// Typed location in the pop-up: any city, or an area / neighbourhood in one of our cities (Troy 2026-12-05)
-function locIndex(){
-  const out = new Map(); // "name|city" -> {name, city}
-  const put = (name, city) => { if (name && CITIES[city]) out.set(norm(name) + "|" + city, {name, city}); };
-  Object.entries(CITIES).forEach(([k, c]) => put(c.name, k));
-  S.allPlaces.forEach(pl => { const a = areaOf(pl); if (a && !NOT_HAMILTON.has(a)) put(a, cityOf(pl)); });
-  Object.keys(PLACES_LL).forEach(n => { if (!NOT_HAMILTON.has(n)) put(n, "hamilton"); });
-  Object.entries(CITY_HOODS).forEach(([k, h]) => Object.keys(h).forEach(n => put(n, k)));
-  return [...out.values()];
-}
-function locMatches(q){
-  q = norm(q); if (!q) return [];
-  const starts = (n) => norm(n).startsWith(q) || norm(n).split(/[\s-]+/).some(w => w.startsWith(q));
-  const all = locIndex(), city = all.filter(x => norm(x.name) === norm(CITIES[x.city].name));
-  const hit = all.filter(x => starts(x.name)).sort((a, b) => (CITIES[b.city].name === b.name) - (CITIES[a.city].name === a.name) || (norm(b.name).startsWith(q)) - (norm(a.name).startsWith(q)) || a.name.localeCompare(b.name));
-  if (!hit.length) hit.push(...all.filter(x => norm(x.name).includes(q)));
-  return hit.slice(0, 7);
-}
-let locAt = -1;
-function paintLocSug(){
-  const ul = $("#locSug"), m = locMatches($("#locType").value);
-  ul.hidden = !m.length; locAt = Math.min(locAt, m.length - 1);
-  ul.innerHTML = m.map((x, i) => `<li role="option" data-li="${i}" class="${i === locAt ? "on" : ""}"><span>${esc(x.name)}</span><small>${x.name === CITIES[x.city].name ? "City" : esc(CITIES[x.city].name)}</small></li>`).join("");
-  return m;
-}
-function pickLoc(x){
-  if (!x) return;
-  setCity(x.city);
-  if (x.name !== CITIES[x.city].name){ S.where = x.name; $("#where").value = x.name; prefs.set("where", x.name); render(); }
-  $("#locType").value = ""; $("#locSug").hidden = true;
-}
-$("#locType").addEventListener("input", () => { locAt = -1; paintLocSug(); });
-$("#locType").addEventListener("keydown", e => {
-  const m = locMatches(e.target.value);
-  if (e.key === "ArrowDown" && m.length){ e.preventDefault(); locAt = (locAt + 1) % m.length; paintLocSug(); }
-  else if (e.key === "ArrowUp" && m.length){ e.preventDefault(); locAt = (locAt - 1 + m.length) % m.length; paintLocSug(); }
-  else if (e.key === "Enter"){ e.preventDefault();
-    if (m.length) pickLoc(m[Math.max(0, locAt)]);
-    else { const g = $("#locMsg"); g.hidden = false; g.textContent = "We couldn't find that yet. Try a city like Toronto, or an area like Dundas or Kitsilano."; } }
-});
-$("#locSug").addEventListener("mousedown", e => { const li = e.target.closest("[data-li]"); if (li){ e.preventDefault(); pickLoc(locMatches($("#locType").value)[+li.dataset.li]); } });
 // Typed location: find its spot on the map, then keep places within 10 km.
 // Places have no saved coordinates, so each one gets its postal area's centre (FSA), or a hand-placed spot below.
 const RADIUS_KM = 10;
