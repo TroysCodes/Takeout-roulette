@@ -32,5 +32,11 @@
         }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/signups?weekly=cron",
+      "schedule": "0 21 * * 5"
+    }
   ]
 }

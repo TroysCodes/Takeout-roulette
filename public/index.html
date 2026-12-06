@@ -1159,7 +1159,7 @@ $("#gateForm").addEventListener("submit", e => {
   if (!emailOk(email)){ $("#gateErr").textContent = "That doesn't look like an email yet. Try again?"; $("#gateErr").hidden = false; $("#gateEmail").focus(); return; }
   if (!$("#gateAgree").checked){ $("#gateErr").textContent = "Please tick the box to agree first."; $("#gateErr").hidden = false; $("#gateAgree").focus(); return; }
   GATE.ok = true; prefs.set("gateEmail", email);
-  fetch("/api/signup", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email, consent: true})}).catch(() => {});
+  fetch("/api/signup", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({email, consent: true, city: S.city || undefined})}).catch(() => {});
   closeGate(); toast("Unlocked! Let's spin 🎉"); setTimeout(spin, 250);
 });
 $("#gateLater").addEventListener("click", closeGate);

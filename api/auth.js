@@ -28,6 +28,7 @@ module.exports = async (req, res) => {
       if (!created) return res.status(409).json({ error: "There's already an account with that email. Try signing in." });
       await redis("HSETNX", "signups", email, rec.at); // an account counts as an email sign-up too
       await redis("HSET", "consent", email, JSON.stringify({ at: rec.at, via: "account", text: CONSENT_TEXT }));
+      await redis("HDEL", "unsub", email); // fresh consent: back on the weekly email
     } else if (b.action === "login") {
       const raw = await redis("HGET", "users", email);
       const rec = raw && JSON.parse(raw);

@@ -83,6 +83,18 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
     <div class="stats" id="cStats" style="margin-top:10px"></div>
     <p style="margin:10px 0 0;font-size:13px;color:var(--muted)">People = different browsers that used that city. Picks = times someone chose that city in the location pop-up. Only the city name is counted, never where anyone lives.</p>
   </div>
+  <div class="box" id="wkBox" hidden style="margin-bottom:12px">
+    <div class="head"><strong>📧 Weekly email</strong><span class="count" id="wkState"></span></div>
+    <p class="note" id="wkInfo" style="margin:8px 0 0"></p>
+    <div class="row">
+      <select id="wkCity" aria-label="City for the preview" style="font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line,#E7D9CC);background:var(--surface,#fff);color:inherit">
+        <option value="hamilton">Hamilton</option><option value="toronto">Toronto</option><option value="vancouver">Vancouver</option>
+      </select>
+      <button class="green" id="wkPreview" type="button">Send me a preview</button>
+      <button id="wkToggle" type="button"></button>
+    </div>
+    <p class="note" id="wkMsg" style="margin:8px 0 0" role="status"></p>
+  </div>
   <div class="tabs" id="tabs" role="tablist" hidden>
     <button type="button" role="tab" data-tab="list" aria-selected="true">📬 Email sign-ups</button>
     <button type="button" role="tab" data-tab="rv" aria-selected="false">⭐ Reviews</button>
@@ -123,12 +135,50 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 let ROWS = [], PW = "";
 try { PW = sessionStorage.getItem("tr-admin") || ""; } catch {}
 
+// Weekly email: status, a preview to the founder only, and the on/off switch (off until Troy turns it on)
+const CITY_NAME = {hamilton: "Hamilton", toronto: "Toronto", vancouver: "Vancouver"};
+let WK = null;
+async function wk(action, body){
+  const r = await fetch("/api/signups?weekly=" + action, {method: body ? "POST" : "GET", credentials: "same-origin",
+    headers: {"Content-Type": "application/json", ...(PW ? {Authorization: "Bearer " + PW} : {})}, body: body ? JSON.stringify(body) : undefined});
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || "Something went wrong");
+  return out;
+}
+async function loadWeekly(){
+  try { WK = await wk("status"); } catch { return; }
+  $("#wkBox").hidden = false;
+  $("#wkState").textContent = WK.enabled ? "On" : "Off";
+  const cities = Object.entries(WK.byCity || {}).map(([c, n]) => `${CITY_NAME[c] || c} ${n}`).join(", ");
+  const last = WK.last ? ` Last sent ${new Date(WK.last.at).toLocaleString()} to ${WK.last.sent} of ${WK.last.total}.` : "";
+  $("#wkInfo").textContent = (WK.enabled
+    ? `Goes out every Friday around 4 PM to ${WK.recipients} subscriber${WK.recipients === 1 ? "" : "s"}${cities ? ` (${cities})` : ""}.`
+    : `Off. Nobody gets it until you turn it on. ${WK.recipients} subscriber${WK.recipients === 1 ? "" : "s"} waiting${cities ? ` (${cities})` : ""}.`)
+    + last + (WK.keySet ? "" : " Resend key is missing in Vercel.");
+  $("#wkToggle").textContent = WK.enabled ? "Turn weekly email off" : "Turn weekly email on";
+}
+$("#wkPreview").addEventListener("click", async e => {
+  const b = e.currentTarget; b.disabled = true; $("#wkMsg").textContent = "Sending…";
+  try { const out = await wk("preview", {city: $("#wkCity").value}); $("#wkMsg").textContent = `Preview for ${CITY_NAME[out.city]} sent to ${out.to}. Check your inbox (and spam).`; }
+  catch (err) { $("#wkMsg").textContent = "Couldn't send: " + err.message; }
+  b.disabled = false;
+});
+$("#wkToggle").addEventListener("click", async e => {
+  const b = e.currentTarget; if (!WK) return;
+  const on = !WK.enabled;
+  if (on && !confirm(`Turn on the weekly email? It will go to ${WK.recipients} subscriber${WK.recipients === 1 ? "" : "s"} every Friday around 4 PM.`)) return;
+  b.disabled = true;
+  try { await wk(on ? "on" : "off", {}); $("#wkMsg").textContent = on ? "Weekly email is on. It goes out Fridays around 4 PM." : "Weekly email is off."; await loadWeekly(); }
+  catch (err) { $("#wkMsg").textContent = "Couldn't change it: " + err.message; }
+  b.disabled = false;
+});
+
 async function load(){
   const r = await fetch("/api/signups", {credentials: "same-origin", headers: PW ? {Authorization: "Bearer " + PW} : {}});
   const out = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(out.error || "Something went wrong");
   ROWS = out.rows || [];
-  $("#founder").hidden = false; $("#tabs").hidden = false; showTab("list"); loadReviews(); loadVisits(); loadFeedback();
+  $("#founder").hidden = false; $("#tabs").hidden = false; showTab("list"); loadReviews(); loadVisits(); loadFeedback(); loadWeekly();
   // Owner gets unlimited spins on this device (the app checks this flag)
   try { localStorage.setItem("takeout-pref-owner", "1"); } catch {}
   $("#count").textContent = ROWS.length + (ROWS.length === 1 ? " person" : " people");

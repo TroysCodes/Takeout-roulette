@@ -116,6 +116,7 @@ async function signedIn(user, fresh){
     const pending = T.S.items.filter(i => !known.has(i.id) && (i.list === "been" || !names.has(T.norm(i.name))));
     T.S.items = [...theirs, ...pending];
     T.S.store = acctStore; T.local.save();
+    if (T.S.city) api("/api/me", {method: "POST", body: JSON.stringify({action: "city", city: T.S.city})}).catch(() => {}); // weekly email city
     if (pending.length) schedule();
     syncSpins(r.body.spinsLeft);
   }
@@ -151,6 +152,10 @@ if (gateForm && !$("#gateAcct")){
   $("#gateAcct").addEventListener("click", () => { const g = $("#gate"); if (g.close && g.open) g.close(); openAcct("login"); });
 }
 
+// The weekly email goes out for the city an account last picked (wrapped around the visit counter below)
+const saveCity = city => { if (A.user) api("/api/me", {method: "POST", body: JSON.stringify({action: "city", city})}).catch(() => {}); };
+T.CITY_HOOK.pick = saveCity;
+
 // Visitor count for the founder dashboard: once per browser tab, with the anonymous browser id
 // The founder's devices (owner flag) are skipped; the server also skips a signed-in founder.
 try {
@@ -158,7 +163,7 @@ try {
   if (id && !me()){
     if (!sessionStorage.getItem("tr-visit")){ sessionStorage.setItem("tr-visit", "1"); api("/api/visit", {method: "POST", body: JSON.stringify({id, city: T.S.city || undefined})}).catch(() => {}); }
     // City picks (which city people use Picky for). Only the city name is sent, never a location.
-    T.CITY_HOOK.pick = city => { if (!me()) api("/api/visit", {method: "POST", body: JSON.stringify({id, city, pick: true})}).catch(() => {}); };
+    T.CITY_HOOK.pick = city => { saveCity(city); if (!me()) api("/api/visit", {method: "POST", body: JSON.stringify({id, city, pick: true})}).catch(() => {}); };
     // Time on site: count seconds only while the tab is in view; send every 30s and when leaving
     let shown = document.visibilityState === "visible" ? Date.now() : 0, owed = 0;
     const tally = () => { if (shown){ owed += (Date.now() - shown) / 1000; shown = Date.now(); } };

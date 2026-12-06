@@ -1,5 +1,5 @@
 // GET /api/me -> {items, spinsLeft}; PUT /api/me {items} saves the signed-in person's lists, visits and ratings.
-// POST /api/me {action: "spin"} counts one spin for stats. Accounts have unlimited spins (Troy 2026-12-04).
+// POST /api/me {action: "spin"} counts one spin for stats; {action: "city", city} saves the account's city for the weekly email. Accounts have unlimited spins (Troy 2026-12-04).
 const { redis } = require("./_redis");
 const A = require("./_auth");
 const DAILY = 5;
@@ -43,6 +43,13 @@ module.exports = async (req, res) => {
       const json = JSON.stringify({ items, at: new Date().toISOString() });
       if (json.length > 400000) return res.status(413).json({ error: "Too much data" });
       await redis("SET", "userdata:" + me.uid, json);
+      return res.status(200).json({ ok: true });
+    }
+    // The account's city, so the weekly email shows that city's places
+    if (req.method === "POST" && (req.body || {}).action === "city") {
+      const city = String(req.body.city || "");
+      if (!["hamilton", "toronto", "vancouver"].includes(city)) return res.status(400).json({ error: "Unknown city" });
+      await redis("HSET", "emailcity", me.email, city);
       return res.status(200).json({ ok: true });
     }
     if (req.method === "POST" && (req.body || {}).action === "spin") {
