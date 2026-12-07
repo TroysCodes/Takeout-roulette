@@ -2,7 +2,7 @@
 // Everyone taps Yes or Nope on the same places; the first place every member said Yes to is the match.
 // If everyone finishes with no place they all liked, the place with the most Yes votes wins.
 //
-// POST /api/group {action: "create", places: [placeId...], name?}   -> {code, member}
+// POST /api/group {action: "create", places: [placeId...], city?, name?}   -> {code, member}
 // POST /api/group {action: "join", code, name?}                      -> {member}
 // POST /api/group {action: "vote", code, member, placeId, yes}       -> group state
 // GET  /api/group?code=ABC123[&member=...]                           -> group state
@@ -48,7 +48,7 @@ async function state(code, member) {
   const isIn = !!member && Object.prototype.hasOwnProperty.call(members, member);
   const mine = isIn ? g.places.filter(pid => votes[`${member}|${pid}`] !== undefined) : [];
   return {
-    code, places: g.places, members: n, names: Object.values(members).filter(Boolean).slice(0, MAX_MEMBERS),
+    code, places: g.places, city: g.city || null, members: n, names: Object.values(members).filter(Boolean).slice(0, MAX_MEMBERS),
     finished, match, how, yes: match ? yes[match] || 0 : undefined, voted: mine, joined: isIn,
   };
 }
@@ -74,7 +74,7 @@ module.exports = async (req, res) => {
       const n = Number(await redis("INCR", rk)); if (n === 1) await redis("EXPIRE", rk, 90000);
       if (n > 20) return res.status(429).json({ error: "That's a lot of groups today. Try again tomorrow!" });
       let code = "";
-      for (let i = 0; i < 5 && !code; i++) { const c = newCode(); if (await redis("SET", "group:" + c, JSON.stringify({ places, at: new Date().toISOString() }), "NX", "EX", TTL)) code = c; }
+      for (let i = 0; i < 5 && !code; i++) { const c = newCode(); if (await redis("SET", "group:" + c, JSON.stringify({ places, city: require("./_cities").isCity(b.city) ? b.city : undefined, at: new Date().toISOString() }), "NX", "EX", TTL)) code = c; }
       if (!code) return res.status(500).json({ error: "Couldn't start a group. Try again." });
       const member = newMember();
       await redis("HSET", `group:${code}:m`, member, cleanName(b.name));

@@ -128,7 +128,7 @@ async function loadVisits(){
   $("#vMonth").textContent = mon(s.month);
   $("#vStats").innerHTML = `<div><b>${s.thisMonth.visitors}</b><span>visitors this month</span></div><div><b>${s.today}</b><span>visitors today</span></div><div><b>${s.thisMonth.views}</b><span>visits this month</span></div><div><b>${s.lastMonth.visitors}</b><span>visitors in ${mon(s.last)}</span></div><div><b>${s.accounts}</b><span>accounts</span></div>`;
   $("#visits").hidden = false;
-  const CN = {hamilton: "Hamilton", toronto: "Toronto", vancouver: "Vancouver"}, cs = (s.cities || []).slice().sort((a, b) => b.people - a.people);
+  const CN = window.CITY_NAME || {hamilton: "Hamilton", toronto: "Toronto", vancouver: "Vancouver"}, cs = (s.cities || []).slice().sort((a, b) => b.people - a.people);
   if (cs.length){ $("#cStats").innerHTML = cs.map(c => `<div><b>${c.peopleMonth}</b><span>${CN[c.city]}: people this month · ${c.people} all time · ${c.picks} picks</span></div>`).join(""); $("#cityBox").hidden = false; }
 }
 function showTab(t){ ["list","rv"].forEach(x => $("#" + x).hidden = x !== t); document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t))); }
@@ -180,5 +180,6 @@ fetch("/api/auth", {credentials: "same-origin"}).then(r => r.json()).then(o => {
 }).catch(() => { if (PW) load().catch(() => { PW = ""; }); });
 })();
 </script>
+<script>window.CITY_NAME = {}; fetch("/cities.json").then(r => r.json()).then(l => l.forEach(c => window.CITY_NAME[c.key] = c.name)).catch(() => {});</script>
 </body>
 </html>

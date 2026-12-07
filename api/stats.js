@@ -24,9 +24,9 @@ module.exports = async (req, res) => {
       today: vToday, todaySecs: sToday, todayAvgSecs: vToday ? Math.round(sToday / vToday) : 0, last4,
       accounts: await n("HLEN", "users"),
       // Which city people use Picky for: unique browsers (this month / all time) and how often each city was picked
-      cities: await Promise.all(["hamilton", "toronto", "vancouver"].map(async c => ({ city: c,
+      cities: (await Promise.all(require("./_cities").LIST.map(c => c.key).map(async c => ({ city: c,
         peopleMonth: await n("PFCOUNT", `citypeople:${c}:${month}`), people: await n("PFCOUNT", `citypeople:${c}`),
-        picksMonth: await n("HGET", "citypicks:" + month, c), picks: await n("HGET", "citypicks", c) }))),
+        picksMonth: await n("HGET", "citypicks:" + month, c), picks: await n("HGET", "citypicks", c) })))).filter(c => c.people || c.picks),
     });
   } catch (e) {
     res.status(500).json({ error: e.message });

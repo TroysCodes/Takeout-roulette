@@ -159,15 +159,17 @@ async function startNew(){
     const city = store.get("takeout-pref-city") || "hamilton";
     const all = [...places.values()].filter(p => (p.city || "hamilton") === city).map(p => p.id), pick = [];
     while (pick.length < 8 && all.length) pick.push(all.splice(Math.floor(Math.random() * all.length), 1)[0]);
-    try { const r = await api({action: "create", places: pick, name: $("#name").value}); store.set("tr-group-" + r.code, r.member); location.href = "/friends?g=" + r.code; }
+    try { const r = await api({action: "create", places: pick, city, name: $("#name").value}); store.set("tr-group-" + r.code, r.member); location.href = "/friends?g=" + r.code; }
     catch (err) { $("#newErr").textContent = err.message; $("#newErr").hidden = false; }
   };
 }
 
 (async () => {
-  try { const list = await fetch("/places.json").then(r => r.json()); (Array.isArray(list) ? list : list.places || []).forEach(p => places.set(p.id, p)); } catch {}
+  // Places for the person's own city; a group link from another city loads that city's file when needed
+  const loadCityPlaces = async c => { try { (await fetch(`/places/${c}.json`).then(r => r.json())).forEach(p => places.set(p.id, {...p, city: p.city || c})); } catch {} };
+  await loadCityPlaces(store.get("takeout-pref-city") || "hamilton");
   if (!/^[A-Z0-9]{6}$/.test(code)) return startNew();
-  try { st = await get(); }
+  try { st = await get(); if (st.city && st.places.some(id => !places.has(id))) await loadCityPlaces(st.city); }
   catch (e) { show(`<div class="box"><p class="err">${esc(e.message)}</p><div class="row"><a class="btn" href="/friends">Start a new group</a></div></div>`); return; }
   if (!st.joined){ member = ""; return joinScreen(); }
   render(); poll();

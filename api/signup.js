@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
     await redis("HSETNX", "consent", email, JSON.stringify({ at, via: "spin pop-up", text: CONSENT_TEXT }));
     await redis("HDEL", "unsub", email); // they just agreed again, so they're back on the weekly email
     // Which city's picks to send (only set if we don't know it yet, so nobody can change someone else's)
-    if (W.CITIES[req.body.city]) await redis("HSETNX", "emailcity", email, req.body.city);
+    if (W.isCity(req.body.city)) await redis("HSETNX", "emailcity", email, req.body.city);
     res.status(200).json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: "Could not save" });

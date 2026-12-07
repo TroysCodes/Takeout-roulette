@@ -31,6 +31,24 @@
           "value": "no-cache"
         }
       ]
+    },
+    {
+      "source": "/places/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    },
+    {
+      "source": "/cities.json",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
     }
   ],
   "crons": [

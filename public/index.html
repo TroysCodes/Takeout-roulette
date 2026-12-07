@@ -203,6 +203,7 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .loc .cities{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:2px}
 .loc .cities button{border:0;border-radius:999px;padding:11px 10px;font:inherit;font-weight:800;background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 2px var(--line);cursor:pointer}
 .loc .cities button.hint{box-shadow:inset 0 0 0 2.5px var(--chili);background:var(--chili-soft)}
+.loc .loc-all{display:block;width:100%;margin:8px 0 0;padding:11px 14px;border:0;border-radius:999px;font:inherit;font-weight:800;text-align:center;text-align-last:center;background:var(--bg);color:var(--fg);box-shadow:inset 0 0 0 2px var(--line);appearance:none;-webkit-appearance:none;cursor:pointer}
 .loc .or{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-top:4px}
 .loc .loc-msg{font-weight:700;color:var(--fg)}
 .loc .loc-msg{background:color-mix(in srgb,var(--sun,#FFC520) 22%,transparent);border-radius:14px;padding:10px 12px;margin:10px 0 0;font-size:14px;line-height:1.45}
@@ -648,6 +649,7 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     <p class="loc-msg" id="locMsg" role="status" hidden></p>
     <p class="or">or pick your city</p>
     <div class="cities" id="locCities"></div>
+    <select class="loc-all" id="locAll" aria-label="All Picky cities" hidden></select>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
     <div class="loc-km" id="locKm">
       <div class="gate-wheel" aria-hidden="true">🚗</div>
@@ -992,11 +994,10 @@ function foodGroups(){
   return g;
 }
 /* ---------- Cities: everyone only sees the places in their own city ---------- */
-const CITIES = {
-  hamilton: {name: "Hamilton", ll: [43.2557, -79.8711], km: 40},
-  toronto: {name: "Toronto", ll: [43.6532, -79.3832], km: 45},
-  vancouver: {name: "Vancouver", ll: [49.2827, -123.1207], km: 40}
-};
+// Every Picky city comes from /cities.json (key, name, province, centre, radius); filled in at start-up.
+// Each city's places live in their own small file, /places/<city>.json, loaded only when that city is picked.
+const CITIES = {};
+const PROVS = {ON: "Ontario", BC: "British Columbia", AB: "Alberta", QC: "Quebec", MB: "Manitoba", SK: "Saskatchewan", NS: "Nova Scotia", NB: "New Brunswick", NL: "Newfoundland and Labrador", PE: "Prince Edward Island", YT: "Yukon", NT: "Northwest Territories", NU: "Nunavut"};
 const cityOf = p => p.city || "hamilton";
 const cityName = () => (CITIES[S.city] || {}).name || "your city";
 function nearestCity(ll){
@@ -1004,7 +1005,23 @@ function nearestCity(ll){
   Object.entries(CITIES).forEach(([k, c]) => { const x = kmBetween(ll, c.ll); if (x < d){ d = x; best = k; } });
   return best && d <= CITIES[best].km ? best : null;
 }
-function applyCity(){ S.places = S.city ? S.allPlaces.filter(p => cityOf(p) === S.city) : []; }
+// Closest city even if it's far away (for "Picky isn't in your area yet, but X is the closest")
+function closestCity(ll){ let best = null, d = Infinity; Object.entries(CITIES).forEach(([k, c]) => { const x = kmBetween(ll, c.ll); if (x < d){ d = x; best = k; } }); return best ? {key: best, km: Math.round(d)} : null; }
+const CITY_PLACES = {};
+const okRow = p => p.name && p.address && (typeof p.rating === "number" || p.rating === null);
+function loadCity(k){
+  if (!CITY_PLACES[k]) CITY_PLACES[k] = fetch(`/places/${k}.json`).then(r => r.ok ? r.json() : Promise.reject())
+    .then(rows => rows.filter(okRow).map(p => (p.city = p.city || k, p)))
+    .catch(e => { delete CITY_PLACES[k]; throw e; });
+  return CITY_PLACES[k];
+}
+function applyCity(){
+  if (!S.city){ S.places = []; return; }
+  const k = S.city; S.places = []; S.placesState = "loading";
+  loadCity(k).then(rows => { if (S.city !== k) return; S.places = rows; S.allPlaces = rows; S.placesState = "ready"; render();
+      if ($("#locDlg").classList.contains("km-on")) paintLocKm(); })
+    .catch(() => { if (S.city === k){ S.placesState = "none"; render(); } });
+}
 const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
 function setCity(k, me, keepOpen){
   if (!CITIES[k]) return;
@@ -1029,13 +1046,22 @@ let ipHint = null;
 function openLoc(msg){
   const m = $("#locMsg"); m.hidden = !msg; m.textContent = msg || "";
   const u = $("#locUse"); if (!u.disabled) u.textContent = "📍 Use my location";
-  const paint = () => { $("#locCities").innerHTML = Object.entries(CITIES).map(([k, c]) => `<button type="button" data-city="${k}" class="${k === (S.city || ipHint) ? "hint" : ""}">${esc(c.name)}</button>`).join(""); };
+  const paint = () => {
+    // Up to 6 quick buttons (your city or the one we think you're near first, then the biggest), plus every city by province
+    const near = S.city || ipHint, keys = Object.keys(CITIES).sort((a, b) => (b === near) - (a === near) || (CITIES[b].n || 0) - (CITIES[a].n || 0)).slice(0, 6);
+    $("#locCities").innerHTML = keys.map(k => `<button type="button" data-city="${k}" class="${k === near ? "hint" : ""}">${esc(CITIES[k].name)}</button>`).join("");
+    const byProv = {}; Object.entries(CITIES).forEach(([k, c]) => (byProv[c.prov] = byProv[c.prov] || []).push([k, c]));
+    const all = $("#locAll"); all.hidden = Object.keys(CITIES).length <= 6;
+    all.innerHTML = `<option value="">All cities (${Object.keys(CITIES).length}) ▾</option>` + Object.keys(byProv).sort((a, b) => (PROVS[a] || a).localeCompare(PROVS[b] || b))
+      .map(pv => `<optgroup label="${esc(PROVS[pv] || pv)}">${byProv[pv].sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([k, c]) => `<option value="${k}">${esc(c.name)}</option>`).join("")}</optgroup>`).join("");
+  };
   paint();
   if (!ipHint) fetch("/api/health?where=1").then(r => r.ok ? r.json() : null).then(w => { if (w && w.lat != null){ ipHint = nearestCity([w.lat, w.lng]); paint(); } }).catch(() => {});
   const d = $("#locDlg"); if (d.showModal){ if (!d.open) d.showModal(); } else d.setAttribute("open", "");
 }
 function closeLoc(){ const d = $("#locDlg"); d.classList.remove("km-on"); if (d.close && d.open) d.close(); else d.removeAttribute("open"); }
 $("#locCities").addEventListener("click", e => { const b = e.target.closest("[data-city]"); if (b) setCity(b.dataset.city); });
+$("#locAll").addEventListener("change", e => { if (CITIES[e.target.value]) setCity(e.target.value); e.target.value = ""; });
 // Use my location (Troy 2026-12-06: on his phone it seemed to do nothing). Now: a clear reason when it fails,
 // a second try with GPS if the quick try times out, a safety reset if the phone never answers, and the message
 // sits right under the button and flashes so a repeat tap visibly does something.
@@ -1057,7 +1083,8 @@ $("#locUse").addEventListener("click", () => {
     btn.disabled = false; btn.textContent = "📍 Use my location";
     const ll = [pos.coords.latitude, pos.coords.longitude], k = nearestCity(ll);
     if (k){ setCity(k, ll, true); $("#locDlg").classList.add("km-on"); paintLocKm(); }
-    else locFail("Picky isn't in your area yet. Pick a city below to explore it.");
+    else { const c = closestCity(ll); if (c){ ipHint = c.key; openLoc(); }
+      locFail(c ? `Picky isn't in your area yet. The closest city with spots is ${CITIES[c.key].name} (${c.km} km away). Tap it below, or choose any city.` : "Picky isn't in your area yet. Pick a city below to explore it."); }
   };
   const fail = (err, second) => {
     if (done) return;
@@ -1306,7 +1333,7 @@ const mapsUrl = it => "https://www.google.com/maps/search/?api=1&query=" + encod
 const where = it => it.address || it.place || "Any " + it.name + " place";
 const dollars = p => p ? `${"$".repeat(p.price)}<s>${"$".repeat(4 - p.price)}</s>${p.priceSource === "est" ? " est." : ""}` : "";
 // Town from the address, e.g. "16 Sydenham St, Dundas, ON ..." -> Dundas
-const areaOf = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*(?:ON|BC|AB|QC|MB|SK|NS|NB|NL|PE)\b/); if (!m) return (CITIES[cityOf(p)] || CITIES.hamilton).name; const t = m[1].match(/\(([^)]+)\)/); return t ? t[1] : m[1].trim(); };
+const areaOf = p => { const m = (p.address || "").match(/,\s*([^,]+?),\s*(?:ON|BC|AB|QC|MB|SK|NS|NB|NL|PE|YT|NT|NU)\b/); if (!m) return (CITIES[cityOf(p)] || {name: "Hamilton"}).name; const t = m[1].match(/\(([^)]+)\)/); return t ? t[1] : m[1].trim(); };
 const placeOf = it => it.placeId ? S.places.find(p => p.id === it.placeId) : null;
 
 /* ---------- Render ---------- */
@@ -1661,7 +1688,7 @@ $("#friendsBtn").addEventListener("click", async () => {
   while (pick.length < 8 && ids.length) pick.push(ids.splice(Math.floor(Math.random() * ids.length), 1)[0]);
   b.disabled = true; b.textContent = "Starting your group…";
   try {
-    const r = await fetch("/api/group", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "create", places: pick})});
+    const r = await fetch("/api/group", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "create", places: pick, city: S.city})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Couldn't start a group. Try again.");
     try { localStorage.setItem("tr-group-" + j.code, j.member); } catch {}
@@ -1751,17 +1778,20 @@ S.view = "pick"; if (location.hash && location.hash !== "#pick") { try { history
 // Troy 2026-12-06: without an account, every visit starts fresh (no leftover city, distance, area or filters),
 // so nobody gets confused by choices they forgot they made. Accounts (and the founder) keep theirs.
 if (prefs.get("acct") !== "1" && prefs.get("owner") !== "1") ["city", "km", "where", "sf"].forEach(k => { try { localStorage.removeItem("takeout-pref-" + k); } catch {} });
-S.city = CITIES[prefs.get("city")] ? prefs.get("city") : null;
 S.km = Math.min(40, Math.max(1, +prefs.get("km") || 10));
 S.where = prefs.get("where") || ""; if (S.where === "Near me") S.where = ""; $("#where").value = S.where;
 try { const sf = JSON.parse(prefs.get("sf") || "null"); if (sf) S.sf = {kind: ["all","restaurant","fast"].includes(sf.kind) ? sf.kind : "all", price: [0,1,2,3].includes(sf.price) ? sf.price : 0}; } catch {}
 GATE.ok = !!prefs.get("gateEmail");
 S.store = localStore; setStatus(); render();
 
-fetch("/places.json").then(r => r.ok ? r.json() : Promise.reject())
-  .then(rows => { S.allPlaces = rows.filter(p => p.name && p.address && (typeof p.rating === "number" || p.rating === null)); applyCity(); S.placesState = "ready"; render();
-    // First visit: tell them we use their location, and let them pick their city
-    if (!S.city) openLoc(); })
+// Load the city list, then only the chosen city's places
+const savedCity = prefs.get("city");
+if (savedCity) loadCity(savedCity).catch(() => {}); // start this download right away, in parallel with the city list
+fetch("/cities.json").then(r => r.ok ? r.json() : Promise.reject())
+  .then(list => { list.forEach(c => CITIES[c.key] = c);
+    S.city = CITIES[savedCity] ? savedCity : null;
+    if (S.city) applyCity(); else { S.placesState = "ready"; render(); openLoc(); } // first visit: let them pick their city
+  })
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)

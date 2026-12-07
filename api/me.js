@@ -48,7 +48,7 @@ module.exports = async (req, res) => {
     // The account's city, so the weekly email shows that city's places
     if (req.method === "POST" && (req.body || {}).action === "city") {
       const city = String(req.body.city || "");
-      if (!["hamilton", "toronto", "vancouver"].includes(city)) return res.status(400).json({ error: "Unknown city" });
+      if (!require("./_cities").isCity(city)) return res.status(400).json({ error: "Unknown city" });
       await redis("HSET", "emailcity", me.email, city);
       return res.status(200).json({ ok: true });
     }

@@ -5,7 +5,7 @@ const { redis } = require("./_redis");
 
 const SITE = "https://www.pickyeats.ca";
 const FROM = "Picky <hello@pickyeats.ca>";
-const CITIES = { hamilton: "Hamilton", toronto: "Toronto", vancouver: "Vancouver" };
+const { NAMES: CITIES, isCity } = require("./_cities");
 const RESEND = () => process.env.RESEND_API_BASE || "https://api.resend.com";
 
 // Toronto-time pieces of a date (the email goes out Friday afternoon Toronto time)
@@ -43,7 +43,7 @@ const hashObj = flat => { const o = {}; for (let i = 0; i < (flat || []).length;
 async function recipients() {
   const [consent, unsub, cities] = await Promise.all(["consent", "unsub", "emailcity"].map(k => redis("HGETALL", k)));
   const out = hashObj(unsub), city = hashObj(cities);
-  return Object.keys(hashObj(consent)).filter(e => !out[e]).map(email => ({ email, city: CITIES[city[email]] ? city[email] : "hamilton" }));
+  return Object.keys(hashObj(consent)).filter(e => !out[e]).map(email => ({ email, city: isCity(city[email]) ? city[email] : "hamilton" }));
 }
 
 // Small seeded shuffle so each city gets a different set of picks every week
@@ -128,14 +128,15 @@ function buildEmail({ city, content, unsub, preview }) {
   return { subject, html, text };
 }
 
-async function loadData(origin) {
-  const [places, flat] = await Promise.all([
-    fetch(origin + "/places.json").then(r => r.json()),
+// Places for just the cities we need (one small file per city) plus every diner rating
+async function loadData(origin, cities) {
+  const [lists, flat] = await Promise.all([
+    Promise.all(cities.map(c => fetch(`${origin}/places/${c}.json`).then(r => r.ok ? r.json() : []).catch(() => []))),
     redis("HGETALL", "reviews"),
   ]);
   const reviews = [];
   for (let i = 1; i < (flat || []).length; i += 2) { try { reviews.push(JSON.parse(flat[i])); } catch {} }
-  return { places: Array.isArray(places) ? places : places.places || [], reviews };
+  return { places: lists.flatMap((l, i) => l.map(p => ({ ...p, city: p.city || cities[i] }))), reviews };
 }
 
 function mailFor(email, city, contents, s, preview) {
@@ -154,7 +155,7 @@ async function resend(path, body) {
 
 // One preview, to the founder only
 async function sendPreview(origin, to, city) {
-  const { places, reviews } = await loadData(origin), week = weekKey(), s = await secret();
+  const { places, reviews } = await loadData(origin, [city]), week = weekKey(), s = await secret();
   const contents = { [city]: cityContent(city, places, reviews, week) };
   return resend("/emails", mailFor(to, city, contents, s, true));
 }
@@ -162,8 +163,9 @@ async function sendPreview(origin, to, city) {
 // The real weekly send, 100 emails per Resend batch call
 async function sendWeekly(origin) {
   const list = await recipients(), week = weekKey(), s = await secret();
-  const { places, reviews } = await loadData(origin);
-  const contents = Object.fromEntries(Object.keys(CITIES).map(c => [c, cityContent(c, places, reviews, week)]));
+  const need = [...new Set(list.map(r => r.city))];
+  const { places, reviews } = await loadData(origin, need);
+  const contents = Object.fromEntries(need.map(c => [c, cityContent(c, places, reviews, week)]));
   let sent = 0; const errors = [];
   for (let i = 0; i < list.length; i += 100) {
     const batch = list.slice(i, i + 100).map(r => mailFor(r.email, r.city, contents, s, false));
@@ -172,4 +174,4 @@ async function sendWeekly(origin) {
   return { week, sent, total: list.length, errors };
 }
 
-module.exports = { CITIES, SITE, torontoNow, weekKey, recipients, tokenOk, sendPreview, sendWeekly, cityContent, buildEmail };
+module.exports = { CITIES, isCity, SITE, torontoNow, weekKey, recipients, tokenOk, sendPreview, sendWeekly, cityContent, buildEmail };

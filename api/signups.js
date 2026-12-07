@@ -40,7 +40,7 @@ async function weekly(req, res, action) {
     const me = await currentUser(req).catch(() => null);
     const to = me && me.founder ? me.email : String(process.env.FOUNDER_EMAIL || "").trim().toLowerCase();
     if (!to) return res.status(400).json({ error: "Sign in with your founder account to get a preview" });
-    const city = W.CITIES[(req.body || {}).city] ? req.body.city : "hamilton";
+    const city = W.isCity((req.body || {}).city) ? req.body.city : "hamilton";
     const out = await W.sendPreview(origin(req), to, city);
     return res.status(200).json({ ok: true, to, city, id: out.id });
   }

@@ -2,11 +2,11 @@
 // stored in Redis HyperLogLogs (unique counts only; the ids themselves can't be read back).
 // POST /api/visit {id, secs} — adds time spent on the site (sent every 30s while the tab is in view).
 // POST /api/visit {id, city, pick?} — which Picky city this browser uses (Troy 2026-12-05). Only the city name
-// (hamilton / toronto / vancouver) is kept, as unique-browser counts per city plus a tally of city picks. No location.
+// (a key from public/cities.json) is kept, as unique-browser counts per city plus a tally of city picks. No location.
 // The founder's own visits and time are never counted.
 const { redis } = require("./_redis");
 const { today, currentUser } = require("./_auth");
-const CITIES = ["hamilton", "toronto", "vancouver"];
+const { isCity } = require("./_cities");
 const hour = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", hour: "2-digit", hourCycle: "h23" }).format(new Date());
 
 module.exports = async (req, res) => {
@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
     const me = await currentUser(req).catch(() => null);
     if (me && me.founder) return res.status(200).json({ ok: true, skipped: "founder" });
     const day = today(), month = day.slice(0, 7);
-    const city = CITIES.includes(String(b.city || "")) ? String(b.city) : null;
+    const city = isCity(String(b.city || "")) ? String(b.city) : null;
     if (city) {
       await redis("PFADD", `citypeople:${city}:${month}`, id);
       await redis("PFADD", `citypeople:${city}`, id);
