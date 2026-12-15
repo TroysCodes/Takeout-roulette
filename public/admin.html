@@ -48,6 +48,8 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
 .go-spin{background:var(--blue,#F4643F);color:#3A1004;padding:10px 18px;border-radius:999px;font-weight:800;box-shadow:0 2px 8px rgba(70,30,12,.15)}
 .go-spin:hover{color:#3A1004;filter:brightness(1.05)}
 .fb-foot{text-align:center;padding:8px 16px 40px}.fb-foot a{display:inline-block;font:700 15px Figtree,system-ui,sans-serif;color:#3A1004;background:#fff;border:2px solid #F3E2D5;border-radius:999px;padding:10px 18px;text-decoration:none}.fb-foot a:hover{border-color:#F4643F}
+#rows li .rm{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 8px;border-radius:999px}
+#rows li .rm:hover{background:rgba(244,100,63,.12);color:#C9431F}
 </style>
 </head>
 <body>
@@ -119,7 +121,7 @@ async function load(){
   $("#ownerNote").hidden = false;
   $("#count").textContent = ROWS.length + (ROWS.length === 1 ? " person" : " people");
   $("#csv").disabled = $("#copy").disabled = !ROWS.length;
-  $("#rows").innerHTML = ROWS.length ? ROWS.map(r => { const d = new Date(r.at); return `<li><span>${esc(r.email)}</span><small>${isNaN(d) ? "" : d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</small></li>`; }).join("") : "<li>No sign-ups yet.</li>";
+  $("#rows").innerHTML = ROWS.length ? ROWS.map(r => { const d = new Date(r.at); return `<li><span>${esc(r.email)}</span><small>${isNaN(d) ? "" : d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}</small><button type="button" class="rm" data-rm="${esc(r.email)}" aria-label="Remove ${esc(r.email)}" title="Remove from the email list">✕ Remove</button></li>`; }).join("") : "<li>No sign-ups yet.</li>";
 }
 async function loadVisits(){
   const r = await fetch("/api/stats", {credentials: "same-origin", headers: PW ? {Authorization: "Bearer " + PW} : {}}).catch(() => null);
@@ -166,6 +168,21 @@ $("#login").addEventListener("submit", async e => {
   catch (x) { $("#err").textContent = x.message; $("#err").hidden = false; }
 });
 const cell = v => /[",\n]/.test(v) ? `"${String(v).replace(/"/g,'""')}"` : String(v);
+// Remove one email from the sign-up list (asks first; the server keeps a backup copy)
+$("#rows").addEventListener("click", async e => {
+  const b = e.target.closest("[data-rm]"); if (!b) return;
+  const email = b.dataset.rm;
+  if (!confirm(`Remove ${email} from the email list? They won't get the weekly email anymore.`)) return;
+  b.disabled = true; b.textContent = "Removing…";
+  try {
+    const r = await fetch("/api/signups?email=" + encodeURIComponent(email), {method: "DELETE", credentials: "same-origin", headers: PW ? {Authorization: "Bearer " + PW} : {}});
+    const out = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(out.error || "Something went wrong");
+    ROWS = ROWS.filter(x => x.email !== email); b.closest("li").remove();
+    $("#count").textContent = ROWS.length + (ROWS.length === 1 ? " person" : " people");
+    if (typeof loadWeekly === "function") loadWeekly();
+  } catch (err) { alert("Couldn't remove it: " + err.message); b.disabled = false; b.textContent = "✕ Remove"; }
+});
 $("#csv").addEventListener("click", () => saveCsv("takeout-roulette-signups", "email,signed_up\n" + ROWS.map(r => [r.email, r.at || ""].map(cell).join(",")).join("\n") + "\n"));
 $("#copy").addEventListener("click", async () => {
   const t = ROWS.map(r => r.email).join("\n");

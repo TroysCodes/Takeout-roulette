@@ -1,4 +1,4 @@
-// GET /api/signups — founder only: a founder session, or the ADMIN_PASSWORD as a Bearer token.
+// GET /api/signups — founder only (DELETE ?email= removes one sign-up, backed up in signups:removed): a founder session, or the ADMIN_PASSWORD as a Bearer token.
 // Weekly email (founder only): GET ?weekly=status, POST ?weekly=preview {city}, POST ?weekly=on|off.
 // GET ?weekly=cron is Vercel's Friday schedule. Troy turned weekly emails on 2026-12-06; it skips only if switched off ("0").
 const { redis } = require("./_redis");
@@ -57,6 +57,16 @@ module.exports = async (req, res) => {
   }
   try {
     if (action) return await weekly(req, res, action);
+    // Remove one email from the list (founder only). A copy goes to "signups:removed" so it can be put back.
+    if (req.method === "DELETE") {
+      const email = String((req.query || {}).email || "").trim().toLowerCase();
+      if (!email || email.length > 254) return res.status(400).json({ error: "Which email?" });
+      const [at, consent, city] = await Promise.all([redis("HGET", "signups", email), redis("HGET", "consent", email), redis("HGET", "emailcity", email)]);
+      if (!at) return res.status(404).json({ error: "That email isn't on the list" });
+      await redis("HSET", "signups:removed", email, JSON.stringify({ at, consent, city, removedAt: new Date().toISOString() }));
+      await redis("HDEL", "signups", email); await redis("HDEL", "consent", email); await redis("HDEL", "emailcity", email);
+      return res.status(200).json({ ok: true });
+    }
     const flat = (await redis("HGETALL", "signups")) || [];
     const rows = [];
     for (let i = 0; i < flat.length; i += 2) rows.push({ email: flat[i], at: flat[i + 1] });
