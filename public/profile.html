@@ -56,6 +56,16 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
 .go-spin{background:var(--blue,#F4643F);color:#3A1004;padding:10px 18px;border-radius:999px;font-weight:800;box-shadow:0 2px 8px rgba(70,30,12,.15)}
 .go-spin:hover{color:#3A1004;filter:brightness(1.05)}
 .fb-foot{text-align:center;padding:8px 16px 40px}.fb-foot a{display:inline-block;font:700 15px Figtree,system-ui,sans-serif;color:#3A1004;background:#fff;border:2px solid #F3E2D5;border-radius:999px;padding:10px 18px;text-decoration:none}.fb-foot a:hover{border-color:#F4643F}
+.sel{font:inherit;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:inherit}
+.keybox{margin-top:12px;padding:14px;border-radius:14px;background:#FFF3C4;border:2px dashed #E0B400}
+.keybox code{display:block;font:800 26px ui-monospace,monospace;letter-spacing:.08em;margin:6px 0}
+#ptRows li,#rwRows li{flex-direction:column;align-items:stretch;gap:6px}
+#ptRows small,#rwRows small{white-space:normal}
+#ptRows .acts,#rwRows .acts{display:flex;gap:6px;flex-wrap:wrap}
+#ptRows button,#rwRows button{padding:7px 12px;font-size:13px}
+.dots{display:flex;gap:5px;flex-wrap:wrap}.dots i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}.dots i.on{background:var(--green);box-shadow:none}
+.qrw{background:#fff;padding:10px;border-radius:12px;align-self:center;line-height:0}.qrw svg{width:200px;height:200px}
+.rcode{font:700 20px ui-monospace,monospace;letter-spacing:.1em;text-align:center}
 #rows li .rm{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 8px;border-radius:999px}
 #rows li .rm:hover{background:rgba(244,100,63,.12);color:#C9431F}
 </style>
@@ -72,6 +82,11 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
     <div class="me"><div class="av" id="av"></div><div><b id="meEmail"></b><span class="badge" id="meBadge" hidden>👑 Founder</span></div></div>
     <div class="stats" id="meStats" style="margin-top:14px"></div>
     <div class="row"><button class="plain" id="signOut" type="button">Sign out</button></div>
+  </div>
+  <div class="box" id="rwBox" hidden style="margin-top:12px">
+    <div class="head"><strong>🎟️ Picky Rewards</strong></div>
+    <p class="note" style="margin:6px 0 0">When the wheel lands on a partner restaurant, tap "Get my Picky code" and show it at the counter. Every visit counts toward a reward.</p>
+    <ul id="rwRows"></ul>
   </div>
   <section class="founder" id="founder" hidden>
   <h2>Founder tools</h2>
@@ -96,6 +111,23 @@ textarea{width:100%;min-height:140px;margin-top:12px;font:14px ui-monospace,mono
       <button id="wkToggle" type="button"></button>
     </div>
     <p class="note" id="wkMsg" style="margin:8px 0 0" role="status"></p>
+  </div>
+  <div class="box" id="ptBox" hidden style="margin-bottom:12px">
+    <div class="head"><strong>🏪 Restaurant partners</strong><span class="count" id="ptCount"></span></div>
+    <p class="note" style="margin:6px 0 0">Add a restaurant to Picky Rewards. You get an access key once: give it to the restaurant. They sign in at <b>pickyeats.ca/partner</b> to scan diners' codes. They never see anyone's email.</p>
+    <div class="row">
+      <select id="ptCity" aria-label="City" class="sel"></select>
+      <input id="ptFind" list="ptList" placeholder="Search a restaurant" aria-label="Restaurant" style="flex:1;min-width:180px">
+      <datalist id="ptList"></datalist>
+    </div>
+    <div class="row">
+      <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:600">Visits needed <input id="ptVisits" type="number" min="2" max="20" value="7" style="width:76px"></label>
+      <input id="ptReward" maxlength="60" placeholder="Reward, e.g. 15% off your meal" value="15% off your next meal" aria-label="Reward" style="flex:1;min-width:180px">
+    </div>
+    <div class="row"><button class="green" id="ptAdd" type="button">Add partner</button></div>
+    <div class="keybox" id="ptKey" hidden></div>
+    <p class="note" id="ptMsg" role="status" style="margin:8px 0 0"></p>
+    <ul id="ptRows"></ul>
   </div>
   <div class="tabs" id="tabs" role="tablist" hidden>
     <button type="button" role="tab" data-tab="list" aria-selected="true">📬 Email sign-ups</button>
@@ -268,6 +300,69 @@ $("#copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(t); $("#copy").textContent = "Copied!"; setTimeout(() => $("#copy").textContent = "Copy all emails", 1500); }
   catch { const x = $("#txt"); x.value = t; x.hidden = false; x.select(); }
 });
+
+// ---------- Picky Rewards: the diner's progress + reward codes ----------
+const pretty = c => "PK-" + c.slice(0, 4) + "-" + c.slice(4);
+const loadQR = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/qrcode.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+async function loadRewards(){
+  const o = await fetch("/api/partner?mine=1", {credentials: "same-origin"}).then(r => r.json()).catch(() => null);
+  const rows = (o && o.rows) || []; $("#rwBox").hidden = false;
+  $("#rwRows").innerHTML = rows.length ? rows.map(r => `<li><div><b>${esc(r.name)}</b> <small>${esc(CITY_NAME[r.city] || "")}</small></div>
+    ${r.rewardCode ? `<div>🎉 <b>Reward ready:</b> ${esc(r.reward)}</div><div class="acts"><button class="green" type="button" data-rwshow="${esc(r.rewardCode)}">Show reward code</button></div>`
+      : `<div class="dots" aria-label="${r.visits} of ${r.need} visits">${Array.from({length: r.need}, (_, i) => `<i class="${i < r.visits ? "on" : ""}"></i>`).join("")}</div><small>${r.visits} of ${r.need} visits for ${esc(r.reward)}</small>`}</li>`).join("")
+    : `<li><span>No visits yet. Spin, and if you land on a partner restaurant you'll see a 🎟️ Picky Rewards box.</span></li>`;
+}
+$("#rwRows").addEventListener("click", async e => {
+  const b = e.target.closest("[data-rwshow]"); if (!b) return;
+  const code = b.dataset.rwshow; const li = b.closest("li");
+  try { await loadQR(); } catch {}
+  let svg = ""; if (window.qrcode){ const q = qrcode(0, "M"); q.addData("PICKY:" + code); q.make(); svg = q.createSvgTag({cellSize: 6, margin: 0, scalable: true}); }
+  b.closest(".acts").outerHTML = `<div class="qrw">${svg}</div><div class="rcode">${pretty(code)}</div><small style="text-align:center">Show this at the counter. Works once.</small>`;
+});
+
+// ---------- Founder: restaurant partners ----------
+const fx = (path, body) => fetch(path, {method: body ? "POST" : "GET", credentials: "same-origin", headers: {"Content-Type": "application/json", ...(PW ? {Authorization: "Bearer " + PW} : {})}, body: body ? JSON.stringify(body) : undefined})
+  .then(async r => ({ok: r.ok, body: await r.json().catch(() => ({}))}));
+let PT_PLACES = [];
+const ptLabel = p => p.name + (p.address ? " · " + p.address.split(",")[0] : "");
+async function ptCity(){
+  const c = $("#ptCity").value; PT_PLACES = [];
+  $("#ptList").innerHTML = ""; $("#ptFind").value = "";
+  const list = await fetch(`/places/${c}.json`).then(r => r.json()).catch(() => []);
+  PT_PLACES = (Array.isArray(list) ? list : list.places || []).filter(p => p.id && p.name);
+  $("#ptList").innerHTML = PT_PLACES.map(p => `<option value="${esc(ptLabel(p))}"></option>`).join("");
+}
+function keyCard(name, key){
+  $("#ptKey").hidden = false;
+  $("#ptKey").innerHTML = `<b>Access key for ${esc(name)}</b><code>${esc(key)}</code><small>Shown only now. Give it to the restaurant with the link pickyeats.ca/partner. Lost it? Tap "New key" below (the old one stops working).</small><div class="row"><button type="button" id="ptCopy">Copy key + link</button></div>`;
+  $("#ptCopy").onclick = async () => { try { await navigator.clipboard.writeText(`Picky partner portal: https://www.pickyeats.ca/partner\nAccess key: ${key}`); $("#ptCopy").textContent = "Copied!"; } catch {} };
+}
+async function loadPartners(){
+  $("#ptBox").hidden = false;
+  const r = await fx("/api/partner?all=1"); const rows = (r.body && r.body.rows) || [];
+  $("#ptCount").textContent = rows.length ? rows.length + (rows.length === 1 ? " restaurant" : " restaurants") : "";
+  $("#ptRows").innerHTML = rows.map(p => `<li><div><b>${esc(p.name)}</b> <small>${esc(CITY_NAME[p.city] || p.city)}${p.active ? "" : " · ⏸ paused"}</small></div>
+    <small>Every ${p.visits} visits: ${esc(p.reward)} · This month ${+(p.month && p.month.visits) || 0} visits, ${+(p.month && p.month.rewards) || 0} rewards · All time ${+(p.total && p.total.visits) || 0} / ${+(p.total && p.total.rewards) || 0}</small>
+    <div class="acts"><button class="plain" type="button" data-ptkey="${p.id}" data-name="${esc(p.name)}">New key</button><button class="plain" type="button" data-ptpause="${p.id}" data-on="${p.active ? "0" : "1"}">${p.active ? "Pause" : "Resume"}</button></div></li>`).join("");
+}
+$("#ptCity").addEventListener("change", ptCity);
+$("#ptAdd").addEventListener("click", async () => {
+  const v = $("#ptFind").value.trim(), name = v.split(" · ")[0];
+  const p = PT_PLACES.find(x => ptLabel(x) === v) || PT_PLACES.find(x => x.name === name);
+  if (!p){ $("#ptMsg").textContent = "Pick a restaurant from the list first."; return; }
+  $("#ptAdd").disabled = true; $("#ptMsg").textContent = "Adding…";
+  const r = await fx("/api/partner", {action: "add", placeId: p.id, name: p.name, address: p.address || "", city: $("#ptCity").value, visits: +$("#ptVisits").value, reward: $("#ptReward").value.trim()});
+  $("#ptAdd").disabled = false;
+  if (!r.ok){ $("#ptMsg").textContent = r.body.error || "Couldn't add it."; return; }
+  $("#ptMsg").textContent = `${p.name} is now a Picky Rewards partner.`; keyCard(p.name, r.body.key); loadPartners();
+});
+$("#ptRows").addEventListener("click", async e => {
+  const k = e.target.closest("[data-ptkey]"), pz = e.target.closest("[data-ptpause]");
+  if (k){ if (!confirm(`Make a new access key for ${k.dataset.name}? Their old key stops working.`)) return;
+    const r = await fx("/api/partner", {action: "newkey", id: k.dataset.ptkey}); if (r.ok){ keyCard(k.dataset.name, r.body.key); $("#ptKey").scrollIntoView({block: "center"}); } else alert(r.body.error || "Couldn't do that."); }
+  if (pz){ const r = await fx("/api/partner", {action: "pause", id: pz.dataset.ptpause, active: pz.dataset.on === "1"}); if (r.ok) loadPartners(); else alert(r.body.error || "Couldn't do that."); }
+});
+fetch("/cities.json").then(r => r.json()).then(list => { $("#ptCity").innerHTML = list.slice().sort((a, b) => a.name.localeCompare(b.name)).map(c => `<option value="${c.key}">${esc(c.name)}</option>`).join(""); $("#ptCity").value = "hamilton"; ptCity(); }).catch(() => {});
 // Who is signed in?
 fetch("/api/auth", {credentials: "same-origin"}).then(r => r.json()).then(async o => {
   const u = o.user;
@@ -276,7 +371,8 @@ fetch("/api/auth", {credentials: "same-origin"}).then(r => r.json()).then(async 
   const r = await fetch("/api/me", {credentials: "same-origin"}).then(r => r.json()).catch(() => ({}));
   const items = r.items || [], n = l => items.filter(i => i.list === l).length;
   $("#meStats").innerHTML = `<div><b>${n("fav")}</b><span>favorites</span></div><div><b>${n("try")}</b><span>want to try</span></div><div><b>${n("been")}</b><span>places been</span></div>`;
-  if (u.founder){ try { localStorage.setItem("takeout-pref-owner", "1"); } catch {} await load(); }
+  loadRewards();
+  if (u.founder){ try { localStorage.setItem("takeout-pref-owner", "1"); } catch {} loadPartners(); await load(); }
 }).catch(() => { $("#guest").hidden = false; });
 $("#signOut").addEventListener("click", async () => {
   await fetch("/api/auth", {method: "POST", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "logout"})}).catch(() => {});

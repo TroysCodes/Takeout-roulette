@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#FFF8F1">
+<title>Restaurant portal · Picky</title>
+<link rel="icon" type="image/png" href="/icons/favicon-64.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700;800&family=Figtree:wght@400;600;700&display=swap">
+<style>
+:root{--bg:#FFF8F1;--surface:#fff;--fg:#2A1A14;--muted:#7A665C;--coral:#F4643F;--ink:#3A1004;--green:#22D16B;--line:#F3E2D5;--err:#C2412B;--sun:#FFC520}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 Figtree,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.top img{width:120px;height:auto;display:block}
+.top .tag{font:700 13px Figtree,sans-serif;color:var(--muted);background:var(--surface);border-radius:999px;padding:6px 12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+h1{font:800 28px/1.1 Gabarito,sans-serif;margin:6px 0 4px}
+h2{font:800 20px/1.1 Gabarito,sans-serif;margin:0 0 8px}
+p.sub{color:var(--muted);margin:0 0 18px}
+.box{background:var(--surface);border-radius:20px;padding:18px;box-shadow:0 2px 10px rgba(0,0,0,.06);margin-bottom:14px}
+label{font-weight:700;display:block;margin-bottom:6px}
+input{width:100%;font:inherit;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--fg)}
+input:focus{outline:none;border-color:var(--coral)}
+input.code{font:700 22px ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;text-align:center}
+button{font:700 16px Figtree,sans-serif;border:0;border-radius:999px;padding:13px 20px;cursor:pointer;background:var(--coral);color:var(--ink)}
+button.green{background:var(--green);color:#063A1E}
+button.plain{background:transparent;color:var(--muted);border:2px solid var(--line)}
+button.big{width:100%;font-size:19px;padding:18px}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.row > *{flex:1}
+.err{color:var(--err);font-weight:600;margin:10px 0 0}
+.note{color:var(--muted);font-size:14px;margin:8px 0 0}
+.cam{position:relative;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:1/1;margin-top:12px}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .frame{position:absolute;inset:18%;border:4px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
+.cam .close{position:absolute;top:10px;right:10px;padding:8px 14px;font-size:14px;background:#fff}
+.result{border-radius:20px;padding:20px;text-align:center;margin-bottom:14px;font:800 22px/1.3 Gabarito,sans-serif}
+.result.ok{background:#D9FBE6;color:#064D24;box-shadow:inset 0 0 0 3px var(--green)}
+.result.rw{background:#FFF3C4;color:#5A3D00;box-shadow:inset 0 0 0 3px var(--sun)}
+.result.no{background:#FDE4DE;color:#7A1E0C;box-shadow:inset 0 0 0 3px var(--err)}
+.result small{display:block;font:600 14px Figtree,sans-serif;margin-top:6px;opacity:.8}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stats div{background:var(--bg);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.stats b{font:800 24px/1.1 Gabarito,sans-serif}.stats span{font-size:12px;color:var(--muted)}
+ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+li{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px}
+li small{color:var(--muted);white-space:nowrap}
+.how{margin:0;padding-left:20px;color:var(--fg)}.how li{display:list-item;background:none;padding:2px 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a href="/" aria-label="Picky home"><img src="/icons/picky-wordmark.png" alt="Picky" width="240" height="121"></a><span class="tag">🏪 Restaurant portal</span></div>
+
+  <section id="login" hidden>
+    <h1>Picky Rewards</h1>
+    <p class="sub">Sign in with the access key Picky gave your restaurant.</p>
+    <form class="box" id="loginForm" novalidate>
+      <label for="key">Access key</label>
+      <input id="key" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="16">
+      <p class="err" id="loginErr" role="alert" hidden></p>
+      <div class="row"><button class="green" type="submit" id="loginGo">Sign in</button></div>
+      <p class="note">Don't have a key? Ask Picky. This page is only for partner restaurants.</p>
+    </form>
+  </section>
+
+  <section id="portal" hidden>
+    <h1 id="pName"></h1>
+    <p class="sub" id="pDeal"></p>
+    <div id="result" class="result" role="status" hidden></div>
+    <div class="box">
+      <h2>Scan a diner's code</h2>
+      <button class="big green" type="button" id="scanBtn">📷 Scan QR code</button>
+      <div class="cam" id="cam" hidden><video id="video" playsinline muted></video><div class="frame"></div><button class="close" type="button" id="camX">Close</button></div>
+      <p class="err" id="camErr" role="alert" hidden></p>
+      <form id="typeForm" class="row" novalidate>
+        <input id="typed" class="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PK-XXXX-XXXX" maxlength="14" aria-label="Or type the code">
+      </form>
+      <div class="row" style="margin-top:8px"><button type="button" id="typeGo">Check typed code</button></div>
+      <p class="note">Each code works once. Visits count once a day per diner.</p>
+    </div>
+    <div class="box">
+      <h2>This month</h2>
+      <div class="stats"><div><b id="sVisits">0</b><span>visits</span></div><div><b id="sRewards">0</b><span>rewards given</span></div><div><b id="sNeed">7</b><span>visits per reward</span></div></div>
+      <h2 style="margin-top:16px">Recent scans</h2>
+      <ul id="recent"></ul>
+    </div>
+    <div class="box">
+      <h2>Your reward</h2>
+      <form id="setForm" novalidate>
+        <label for="setVisits">Visits needed (2 to 20)</label>
+        <input id="setVisits" type="number" min="2" max="20" inputmode="numeric">
+        <label for="setReward" style="margin-top:12px">Reward</label>
+        <input id="setReward" maxlength="60" placeholder="15% off your meal">
+        <p class="err" id="setErr" role="alert" hidden></p>
+        <div class="row"><button type="submit" id="setGo">Save</button></div>
+        <p class="note">Changes apply to future visits. Rewards already earned keep working.</p>
+      </form>
+    </div>
+    <div class="box">
+      <h2>How it works</h2>
+      <ol class="how">
+        <li>A diner spins Picky and lands on your restaurant.</li>
+        <li>At the counter they show a Picky code. Scan it here.</li>
+        <li>After the number of visits you chose, their next code is a reward code. Scan it and give them the reward.</li>
+      </ol>
+      <p class="note">You only see visit counts. Picky never shares diners' names or emails.</p>
+    </div>
+    <div class="row"><button class="plain" type="button" id="out">Sign out</button></div>
+  </section>
+</main>
+<script>
+(() => {
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const api = (path, body) => fetch(path, {method: body ? "POST" : "GET", credentials: "same-origin", headers: {"Content-Type": "application/json"}, body: body ? JSON.stringify(body) : undefined})
+  .then(async r => ({ok: r.ok, status: r.status, body: await r.json().catch(() => ({}))}));
+const when = iso => { const d = new Date(iso); return d.toLocaleDateString(undefined, {month: "short", day: "numeric"}) + " " + d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"}); };
+
+async function load(){
+  const r = await api("/api/partner?portal=1").catch(() => null);
+  if (!r || !r.ok){ $("#portal").hidden = true; $("#login").hidden = false; return; }
+  const o = r.body; $("#login").hidden = true; $("#portal").hidden = false;
+  $("#pName").textContent = o.name;
+  $("#pDeal").textContent = `Every ${o.visits} visits, a diner earns: ${o.reward}`;
+  $("#sVisits").textContent = +(o.month && o.month.visits) || 0; $("#sRewards").textContent = +(o.month && o.month.rewards) || 0; $("#sNeed").textContent = o.visits;
+  if (document.activeElement !== $("#setVisits")) $("#setVisits").value = o.visits;
+  if (document.activeElement !== $("#setReward")) $("#setReward").value = o.reward;
+  $("#recent").innerHTML = (o.recent || []).length ? o.recent.map(x => `<li><span>${x.kind === "rewards" ? "🎉" : "✅"} ${esc(x.text)}</span><small>${when(x.at)}</small></li>`).join("") : `<li><span>No scans yet.</span></li>`;
+}
+
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault(); $("#loginErr").hidden = true; $("#loginGo").disabled = true;
+  const r = await api("/api/partner", {action: "login", key: $("#key").value}).catch(() => null);
+  $("#loginGo").disabled = false;
+  if (!r || !r.ok){ $("#loginErr").textContent = (r && r.body.error) || "Couldn't sign in. Check your connection."; $("#loginErr").hidden = false; return; }
+  $("#key").value = ""; load();
+});
+$("#out").addEventListener("click", async () => { await api("/api/partner", {action: "logout"}).catch(() => {}); location.reload(); });
+
+let busy = false;
+async function check(code){
+  if (busy) return; busy = true;
+  const res = $("#result"); res.hidden = false; res.className = "result"; res.textContent = "Checking…";
+  const r = await api("/api/partner", {action: "scan", code}).catch(() => null);
+  busy = false;
+  if (!r){ res.className = "result no"; res.innerHTML = "No connection.<small>Try again in a moment.</small>"; return; }
+  if (r.status === 401){ load(); return; }
+  const o = r.body;
+  res.className = "result " + (!o.ok ? "no" : o.kind === "reward" || o.unlocked ? "rw" : "ok");
+  res.innerHTML = esc(o.message || o.error || "Something went wrong.");
+  try { navigator.vibrate && navigator.vibrate(o.ok ? 80 : [60, 60, 60]); } catch {}
+  res.scrollIntoView({block: "center", behavior: "smooth"});
+  load();
+}
+const typedGo = () => { const v = $("#typed").value.trim(); if (v.replace(/[^0-9a-z]/gi, "").length < 8) return; check(v); $("#typed").value = ""; };
+$("#typeGo").addEventListener("click", typedGo);
+$("#typeForm").addEventListener("submit", e => { e.preventDefault(); typedGo(); });
+
+// Camera scanning: the phone's built-in QR reader when it has one, otherwise jsQR
+let stream = null, timer = null, detector = null;
+const loadJsQR = () => window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/vendor/jsQR.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+function stopCam(){ clearInterval(timer); timer = null; if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; $("#cam").hidden = true; $("#scanBtn").hidden = false; }
+$("#camX").addEventListener("click", stopCam);
+$("#scanBtn").addEventListener("click", async () => {
+  $("#camErr").hidden = true;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ $("#camErr").textContent = "This browser can't use the camera. Type the code under the QR instead."; $("#camErr").hidden = false; return; }
+  try { stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: "environment"}, audio: false}); }
+  catch { $("#camErr").textContent = "Camera blocked. Allow camera access for this site in your browser settings, or type the code."; $("#camErr").hidden = false; return; }
+  const v = $("#video"); v.srcObject = stream; await v.play().catch(() => {});
+  $("#cam").hidden = false; $("#scanBtn").hidden = true;
+  if ("BarcodeDetector" in window){ try { detector = new BarcodeDetector({formats: ["qr_code"]}); } catch { detector = null; } }
+  if (!detector) await loadJsQR().catch(() => {});
+  const cv = document.createElement("canvas"), ctx = cv.getContext("2d", {willReadFrequently: true});
+  timer = setInterval(async () => {
+    if (!stream || busy || v.readyState < 2) return;
+    let text = "";
+    try {
+      if (detector){ const found = await detector.detect(v); text = found[0] && found[0].rawValue || ""; }
+      else if (window.jsQR){
+        const w = Math.min(640, v.videoWidth), h = Math.round(v.videoHeight * w / v.videoWidth); cv.width = w; cv.height = h;
+        ctx.drawImage(v, 0, 0, w, h); const q = jsQR(ctx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: "dontInvert"}); text = q ? q.data : "";
+      }
+    } catch {}
+    if (/^PICKY:[0-9A-Z]{8}$/i.test(text)){ stopCam(); check(text); }
+  }, 250);
+});
+
+$("#setForm").addEventListener("submit", async e => {
+  e.preventDefault(); $("#setErr").hidden = true; $("#setGo").disabled = true;
+  const r = await api("/api/partner", {action: "settings", visits: +$("#setVisits").value, reward: $("#setReward").value.trim()}).catch(() => null);
+  $("#setGo").disabled = false;
+  if (!r || !r.ok){ $("#setErr").textContent = (r && r.body.error) || "Couldn't save."; $("#setErr").hidden = false; return; }
+  $("#setGo").textContent = "Saved ✓"; setTimeout(() => $("#setGo").textContent = "Save", 1500); load();
+});
+load();
+})();
+</script>
+</body>
+</html>

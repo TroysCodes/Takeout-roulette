@@ -183,9 +183,35 @@ try {
 // Restaurants the founder has tried (👑 on Explore). The founder sees his own as "You tried it".
 function loadFounderTried(){
   if (A.user && A.user.founder){ T.S.founderTried = new Map(); T.render(); return; }
-  fetch("/api/founder-tried").then(r => r.json()).then(o => { T.S.founderTried = new Map(Object.entries(o.places || {})); T.render(); }).catch(() => {});
+  fetch("/api/reviews?founderTried=1").then(r => r.json()).then(o => { T.S.founderTried = new Map(Object.entries(o.places || {})); T.render(); }).catch(() => {});
 }
 loadFounderTried();
+
+/* ---------- Picky Rewards: one-time visit codes for partner restaurants ---------- */
+let landedP = Promise.resolve(), landedFor = "";
+T.REWARDS.landed = placeId => { if (A.user){ landedFor = placeId; landedP = api("/api/partner", {method: "POST", body: JSON.stringify({action: "landed", placeId})}).catch(() => {}); } };
+const loadQR = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/qrcode.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+const pretty = c => "PK-" + c.slice(0, 4) + "-" + c.slice(4);
+async function showCode(placeId){
+  const dlg = $("#rwDlg"), body = $("#rwBody"); if (!dlg) return;
+  body.innerHTML = "<p>Making your code…</p>"; if (!dlg.open) dlg.showModal();
+  // Signed up right after landing here: tell the server about this landing now.
+  if (landedFor !== placeId && T.S.pick && T.S.pick.placeId === placeId) T.REWARDS.landed(placeId);
+  await landedP;
+  const r = await api("/api/partner", {method: "POST", body: JSON.stringify({action: "code", placeId})}).catch(() => null);
+  const o = r && r.body;
+  if (!r || !r.ok || !o.code){ body.innerHTML = `<p>${esc((o && o.error) || "Couldn't make a code. Check your connection and try again.")}</p>`; return; }
+  try { await loadQR(); } catch {}
+  let svg = "";
+  if (window.qrcode){ const q = qrcode(0, "M"); q.addData("PICKY:" + o.code); q.make(); svg = q.createSvgTag({cellSize: 6, margin: 0, scalable: true}); }
+  const dots = o.need ? `<div class="rw-dots" aria-label="${o.visits} of ${o.need} visits">${Array.from({length: o.need}, (_, i) => `<i class="${i < o.visits ? "on" : ""}"></i>`).join("")}</div>` : "";
+  $("#rwH").textContent = o.kind === "reward" ? "🎉 Your reward code" : "Your Picky code";
+  body.innerHTML = `<p><b>${esc(o.name)}</b></p>
+    ${o.kind === "reward" ? `<p class="rw-prize">${esc(o.reward)}</p>` : ""}
+    <div class="qr">${svg}</div><div class="code">${pretty(o.code)}</div>
+    <p>${o.kind === "reward" ? "Show this at the counter to get your reward. It lasts 90 days." : `Show this at the counter. Visit ${o.visits + 1} of ${o.need} for <b>${esc(o.reward)}</b>.`}</p>${o.kind === "visit" ? dots : ""}`;
+}
+T.REWARDS.open = placeId => { showCode(placeId); };
 
 paintMenu();
 api("/api/auth").then(r => r.ok && r.body.user && signedIn(r.body.user, false)).catch(() => {});

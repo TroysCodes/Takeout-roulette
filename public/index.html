@@ -173,6 +173,13 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .btn.go-green{background:#22D16B;color:#04331A;box-shadow:0 6px 18px -6px rgba(34,209,107,.75),inset 0 -3px 0 rgba(0,0,0,.12)}
 .btn.go-green:hover{filter:brightness(1.05)}
 .btn.confirm{width:100%;justify-content:center;margin-top:12px;padding:15px 18px;font-size:17px;font-family:var(--display)}
+.rw{border-radius:18px;padding:14px;background:color-mix(in srgb,var(--sun,#FFC520) 20%,var(--surface));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--sun,#FFC520) 60%,transparent);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.rw p{margin:0}.rw-h{font-family:var(--display);font-weight:800;font-size:18px}.rw-s{font-size:14px;line-height:1.45}
+.rwq{display:flex;flex-direction:column;align-items:center;gap:8px}
+.rwq .qr{background:#fff;padding:12px;border-radius:16px;line-height:0}.rwq .qr svg{width:220px;height:220px;display:block}
+.rwq .code{font-family:var(--mono,monospace);font-size:26px;font-weight:700;letter-spacing:.12em;color:var(--fg)}
+.rw-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rw-dots i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}.rw-dots i.on{background:var(--green,#22D16B);box-shadow:none}
+.rw-prize{font-weight:800;color:#0B7A3B}
 .locked{margin-top:14px;border-radius:18px;padding:14px;background:color-mix(in srgb,#22D16B 14%,var(--surface));box-shadow:inset 0 0 0 2px color-mix(in srgb,#22D16B 45%,transparent)}
 .locked p{margin:0}.lk-h{font-family:var(--display);font-weight:800;font-size:19px}
 .lk-s{color:var(--muted);font-size:14px;margin:4px 0 10px!important}
@@ -663,6 +670,14 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     </div>
   </form>
 </dialog>
+<dialog class="gate" id="rwDlg" aria-labelledby="rwH">
+  <form method="dialog">
+    <button class="gate-x" type="submit" aria-label="Close">×</button>
+    <h2 id="rwH">Your Picky code</h2>
+    <div class="rwq" id="rwBody"><p>Loading…</p></div>
+    <p class="gate-fine">Works once. Spin and land here again for a new code. Visits count once a day.</p>
+  </form>
+</dialog>
 <dialog class="gate" id="spunDlg" aria-labelledby="spunH">
   <form method="dialog">
     <div class="gate-wheel" aria-hidden="true">🤔</div>
@@ -1022,6 +1037,10 @@ function applyCity(){
       if ($("#locDlg").classList.contains("km-on")) paintLocKm(); })
     .catch(() => { if (S.city === k){ S.placesState = "none"; render(); } });
 }
+// Picky Rewards (Troy 2026-12-22): partner restaurants scan a one-time code; after N visits the diner gets a reward.
+// list = {placeId: {visits, reward}} from /api/partner?list=1; account.js fills in landed() and open().
+const REWARDS = {list: {}, landed: null, open: null};
+fetch("/api/partner?list=1").then(r => r.ok ? r.json() : null).then(o => { if (o && o.partners){ REWARDS.list = o.partners; if (S.pick) render(); } }).catch(() => {});
 const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
 function setCity(k, me, keepOpen){
   if (!CITIES[k]) return;
@@ -1273,6 +1292,7 @@ function spin(){
   const land = () => {
     spinning = false; $("#go").disabled = false;
     S.order += 1; S.pick = {...it, at: new Date()}; S.addOpen = false; SPUN.add(it.key);
+    if (it.placeId && REWARDS.landed) try { REWARDS.landed(it.placeId); } catch {}
     local.save(); render();
     const t = $("#ticket"); t.classList.remove("landed"); void t.offsetWidth; t.classList.add("landed");
     if (!calm()) confetti();
@@ -1492,6 +1512,7 @@ function render(){
             : `<button class="btn" type="button" data-addlist="1">+ Add to list</button>`;
         })() : ""
       }</div>
+      ${p.placeId && REWARDS.list[p.placeId] ? `<div class="rw"><p class="rw-h">🎟️ Picky Rewards partner</p><p class="rw-s">Every <b>${REWARDS.list[p.placeId].visits} visits</b> here earns you <b>${esc(REWARDS.list[p.placeId].reward)}</b>. Show your code at the counter so your visit counts.</p><button class="btn go-green" type="button" data-rwcode="${p.placeId}">Get my Picky code</button></div>` : ""}
       <div class="acts acts2"><button class="btn" type="button" data-share="1">📤 Share</button>${p.placeId && !p.confirmed ? `<button class="btn ghost" type="button" data-nope="${p.placeId}">🚫 Never show me this</button>` : ""}</div>${p.confirmed ? (() => { const L = calLinks(p, p.time); return `<div class="locked" role="status">
         <p class="lk-h">🎉 You're going to ${esc(p.name)}!</p>
         <p class="lk-s">Saved to <b>Places I&rsquo;ve been</b> in My lists, and it won&rsquo;t come up in your spins again. Pick a time and add it to your calendar so you get a reminder with the address.</p>
@@ -1721,6 +1742,7 @@ document.addEventListener("click", e => {
   if (d.tipok){ prefs.set("swiped", "1"); render(); return; }
   if (d.addlist){ if (!needAcct("Create a free account to save places to your lists.")){ S.addOpen = true; render(); } }
   else if (d.share) sharePick();
+  else if (d.rwcode){ if (!needAcct("Create a free account to collect Picky Rewards visits.") && REWARDS.open) REWARDS.open(d.rwcode); }
   else if (d.nope) nopePlace(d.nope);
   else if (d.unnope){ const it = S.items.find(i => i.id === d.unnope); if (it){ S.items = S.items.filter(i => i !== it); render(); S.store.del(it.id).catch(()=>{}); toast(`${it.name} can come up in spins again`, () => { S.items.push(it); render(); S.store.put(it).catch(()=>{}); }); } }
   else if (d.skind){ S.sf.kind = d.skind; prefs.set("sf", JSON.stringify(S.sf)); render(); }
@@ -1795,7 +1817,7 @@ fetch("/cities.json").then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)
-window.__TR = {S, render, SPINS, NEED_ACCT, CITY_HOOK, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
+window.__TR = {REWARDS, needAcct, S, render, SPINS, NEED_ACCT, CITY_HOOK, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
 // The owner unlocks unlimited spins on a device by signing in at /admin
 SPINS.owner = prefs.get("owner") === "1"; render();
 })();
