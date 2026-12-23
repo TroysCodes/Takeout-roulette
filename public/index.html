@@ -1210,8 +1210,8 @@ function byFood(all){
 }
 function candidatesAll(){
   if (!S.places.length) return poolItems().map(i => ({key: i.id, name: i.name, address: i.address, place: i.place, list: i.list, itemId: i.id}));
-  // Places someone has confirmed (Places I've been) or marked "Tried, not for me" never come up again
-  const tried = new Set(S.items.filter(i => (i.list === "tried" || i.list === "been" || i.list === "nope") && i.placeId).map(i => i.placeId));
+  // Only "Never show me this" takes a place out of spins (Troy 2026-12-23). Confirmed visits, lists and ratings keep it in.
+  const tried = new Set(S.items.filter(i => i.list === "nope" && i.placeId).map(i => i.placeId));
   const out = new Map();
   const put = (pl, list, itemId, via) => { if (!tried.has(pl.id) && !out.has(pl.id)) out.set(pl.id, {key: pl.id, name: pl.name, address: pl.address, placeId: pl.id, list, itemId, via}); };
   if (S.pool === "all"){
