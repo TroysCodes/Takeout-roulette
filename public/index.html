@@ -182,6 +182,7 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .rw-prize{font-weight:800;color:#0B7A3B;font-size:22px}
 .rw-tiers{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rw-tiers button{border:0;border-radius:999px;padding:9px 14px;font:700 14px Figtree,sans-serif;background:var(--green,#22D16B);color:#063A1E;cursor:pointer}
 .rw-tiers button:disabled{background:var(--line);color:var(--muted);cursor:default}
+.spin-again{width:100%;margin-top:10px;justify-content:center;text-align:center;background:var(--chili,#F4643F);color:#3A1004;font-weight:800}
 .locked{margin-top:14px;border-radius:18px;padding:14px;background:color-mix(in srgb,#22D16B 14%,var(--surface));box-shadow:inset 0 0 0 2px color-mix(in srgb,#22D16B 45%,transparent)}
 .locked p{margin:0}.lk-h{font-family:var(--display);font-weight:800;font-size:19px}
 .lk-s{color:var(--muted);font-size:14px;margin:4px 0 10px!important}
@@ -1524,11 +1525,12 @@ function render(){
       ${p.placeId && REWARDS.list[p.placeId] ? `<div class="rw"><p class="rw-h">🎟️ Picky Rewards partner</p><p class="rw-s">Every visit here earns a point. <b>3 points = 10% off</b>, <b>5 = 15% off</b>, <b>8 = 20% off</b>. Show your code at the counter so your visit counts.</p><button class="btn go-green" type="button" data-rwcode="${p.placeId}">Get my Picky code</button></div>` : ""}
       <div class="acts acts2"><button class="btn" type="button" data-share="1">📤 Share</button>${p.placeId && !p.confirmed ? `<button class="btn ghost" type="button" data-nope="${p.placeId}">🚫 Never show me this</button>` : ""}</div>${p.confirmed ? (() => { const L = calLinks(p, p.time); return `<div class="locked" role="status">
         <p class="lk-h">🎉 You're going to ${esc(p.name)}!</p>
-        <p class="lk-s">Saved to <b>Places I&rsquo;ve been</b> in My lists, and it won&rsquo;t come up in your spins again. Pick a time and add it to your calendar so you get a reminder with the address.</p>
+        <p class="lk-s">Saved to <b>Places I&rsquo;ve been</b> in My lists. Pick a time and add it to your calendar so you get a reminder with the address.</p>
         <label class="lk-t">Time <input type="time" id="lkTime" value="${esc(p.time)}"></label>
         <div class="lk-where"><span>📍 ${esc(p.address || p.place || p.name)}</span>${truckUrl(placeOf(p)) ? `<a href="${esc(truckUrl(placeOf(p)))}" target="_blank" rel="noopener">Where's the truck today? ↗</a>` : `<a href="${esc(mapsUrl(p))}" target="_blank" rel="noopener">Open in Maps ↗</a>`}</div>
         <div class="lk-cal"><a class="btn go-green" id="calG" href="${esc(L.g)}" target="_blank" rel="noopener">📅 Add to Google Calendar</a><a class="btn" id="calO" href="${esc(L.o)}" target="_blank" rel="noopener">Outlook calendar</a></div>
-      </div>`; })() : `<button class="btn go-green confirm" type="button" id="confirm">✓ Confirm, we're going here!</button>`}`;
+      </div>`; })() : `<button class="btn go-green confirm" type="button" id="confirm">✓ Confirm, we're going here!</button>`}
+      <button class="btn spin-again" type="button" data-again="1">🎡 Spin again</button>`;
   } else {
     t.innerHTML = `<div class="meta"><span>ORDER #---</span><span>Tonight</span></div>
       <p style="margin:0;color:var(--muted)">Press the big Spin button and your restaurant pops up right here.</p>`;
@@ -1750,6 +1752,11 @@ document.addEventListener("click", e => {
   const d = b.dataset;
   if (d.tipok){ prefs.set("swiped", "1"); render(); return; }
   if (d.addlist){ if (!needAcct("Create a free account to save places to your lists.")){ S.addOpen = true; render(); } }
+  else if (d.again){ // Troy 2026-12-23: from the bottom of the ticket, go back up to the wheel and spin right away
+    const g = $("#go"); if (!g) return;
+    g.scrollIntoView({behavior: calm() ? "auto" : "smooth", block: "center"});
+    setTimeout(spin, calm() ? 0 : 550);
+  }
   else if (d.share) sharePick();
   else if (d.rwcode){ if (!needAcct("Create a free account to collect Picky Rewards visits.") && REWARDS.open) REWARDS.open(d.rwcode); }
   else if (d.nope) nopePlace(d.nope);
