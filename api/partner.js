@@ -1,14 +1,17 @@
-// Picky Rewards: restaurant partners scan a diner's one-time Picky code; after N visits the diner gets a reward code.
+// Picky Rewards: restaurant partners scan a diner's one-time Picky code. Each counted visit = 1 point.
+// Points tiers (Troy 2026-12-23): 3 points = 10% off, 5 = 15% off, 8 = 20% off. Diners can cash in at any
+// tier they've reached or keep saving for a bigger one; cashing in spends that tier's points.
 //
-// Public:   GET  /api/partner?list=1                          -> {partners: {placeId: {visits, reward}}}
-// Diner:    GET  /api/partner?mine=1                          -> progress + reward codes (signed in)
-//           POST {action:"landed", placeId}                   -> the wheel just landed here (only then can a code be made)
-//           POST {action:"code", placeId}                     -> a fresh one-time code (or their reward code)
+// Public:   GET  /api/partner?list=1                          -> {partners: {placeId: 1}, hidden: [placeId], tiers}
+// Diner:    GET  /api/partner?mine=1                          -> points + any reward code (signed in)
+//           POST {action:"landed", placeId}                   -> the wheel just landed here (only then can a visit code be made)
+//           POST {action:"code", placeId}                     -> a fresh one-time visit code + points
+//           POST {action:"redeem", placeId, off}              -> a one-time reward code for 10, 15 or 20% off
 // Partner:  POST {action:"login", key} / {action:"logout"}    -> restaurant staff sign in with their access key
-//           GET  /api/partner?portal=1                        -> restaurant name, settings, stats, recent scans
+//           GET  /api/partner?portal=1                        -> restaurant name, tiers, stats, recent scans
 //           POST {action:"scan", code}                        -> counts a visit or redeems a reward
-//           POST {action:"settings", visits, reward}          -> how many visits earn what
-// Founder:  GET  /api/partner?all=1, POST {action:"add"|"newkey"|"pause", ...}
+// Founder:  GET  /api/partner?all=1 (partners + removed restaurants),
+//           POST {action:"add"|"newkey"|"pause"|"hide"|"unhide", ...}
 //
 // Restaurants never see who a diner is: only "Picky diner", the visit count and the code.
 const crypto = require("crypto");
@@ -19,7 +22,8 @@ const ALPHA = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // no 0/O or 1/I/L mix-ups
 const rand = n => Array.from({ length: n }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join("");
 const sha = s => crypto.createHash("sha256").update(s).digest("hex");
 const cleanCode = s => String(s || "").toUpperCase().replace(/^PICKY:/, "").replace(/[^A-Z0-9]/g, "").replace(/^PK/, "");
-const COOKIE = "tr_partner", PDAYS = 30, CODE_DAYS = 3, REWARD_DAYS = 90;
+const COOKIE = "tr_partner", PDAYS = 30, CODE_DAYS = 3;
+const TIERS = [{ pts: 3, off: 10 }, { pts: 5, off: 15 }, { pts: 8, off: 20 }];
 const month = () => A.today().slice(0, 7);
 const ip = req => String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() || "?";
 const str = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
@@ -47,18 +51,21 @@ async function newKey(p) {
 }
 
 // A one-time code nobody else has (retries on the tiny chance of a clash)
-async function issue(kind, uid, placeId, days) {
+async function issue(kind, uid, placeId, days, extra) {
   for (let i = 0; i < 6; i++) {
     const code = rand(8);
-    if (await redis("SET", "pcode:" + code, JSON.stringify({ kind, uid, placeId, at: new Date().toISOString() }), "NX", "EX", days * 86400)) return code;
+    if (await redis("SET", "pcode:" + code, JSON.stringify({ kind, uid, placeId, ...(extra || {}), at: new Date().toISOString() }), "NX", "EX", days * 86400)) return code;
   }
   throw new Error("Couldn't make a code, try again");
 }
 
-async function progress(uid, placeId, p) {
-  const n = +(await redis("HGET", "visits:" + placeId, uid)) || 0;
-  return { visits: n, need: p.visits, reward: p.reward };
+async function progress(uid, placeId) {
+  const points = Math.max(0, +(await redis("HGET", "visits:" + placeId, uid)) || 0);
+  const rc = await redis("GET", `preward:${uid}:${placeId}`), raw = rc && await redis("GET", "pcode:" + rc);
+  const reward = raw ? { code: rc, off: JSON.parse(raw).off } : null;
+  return { points, tiers: TIERS, reward };
 }
+const hidePlaces = async () => Object.keys(hashObj(await redis("HGETALL", "hiddenplaces")));
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -67,9 +74,9 @@ module.exports = async (req, res) => {
     // ---------- public list of partner restaurants ----------
     if (q.list) {
       const all = hashObj(await redis("HGETALL", "partners")), out = {};
-      Object.values(all).map(v => JSON.parse(v)).filter(p => p.active).forEach(p => out[p.placeId] = { visits: p.visits, reward: p.reward });
+      Object.values(all).map(v => JSON.parse(v)).filter(p => p.active).forEach(p => out[p.placeId] = 1);
       res.setHeader("Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
-      return res.status(200).json({ partners: out });
+      return res.status(200).json({ partners: out, hidden: await hidePlaces(), tiers: TIERS });
     }
 
     // ---------- restaurant staff ----------
@@ -89,26 +96,19 @@ module.exports = async (req, res) => {
       const t = readCookie(req); if (/^[a-f0-9]{64}$/.test(t)) await redis("DEL", "psession:" + t);
       setCookie(res, "", 0); return res.status(200).json({ ok: true });
     }
-    if (q.portal || b.action === "scan" || b.action === "settings") {
+    if (q.portal || b.action === "scan") {
       const p = await currentPartner(req);
       if (!p) return res.status(401).json({ error: "Please sign in" });
       if (q.portal) {
         const [st, log] = await Promise.all([redis("HGETALL", `pstats:${p.id}:${month()}`), redis("LRANGE", "plog:" + p.id, 0, 19)]);
-        return res.status(200).json({ name: p.name, address: p.address, visits: p.visits, reward: p.reward, month: hashObj(st), recent: (log || []).map(x => JSON.parse(x)) });
-      }
-      if (b.action === "settings") {
-        const v = Math.round(+b.visits), r = str(b.reward, 60);
-        if (!(v >= 2 && v <= 20)) return res.status(400).json({ error: "Pick between 2 and 20 visits." });
-        if (r.length < 3) return res.status(400).json({ error: "Say what the reward is, like 15% off or a free drink." });
-        p.visits = v; p.reward = r; await savePartner(p);
-        return res.status(200).json({ ok: true, visits: v, reward: r });
+        return res.status(200).json({ name: p.name, address: p.address, tiers: TIERS, month: hashObj(st), recent: (log || []).map(x => JSON.parse(x)) });
       }
       // scan
       const fk = `pfail:${p.id}:${new Date().toISOString().slice(0, 13)}`;
       if ((+(await redis("GET", fk)) || 0) > 40) return res.status(429).json({ error: "Too many wrong codes this hour. Try again later." });
       const code = cleanCode(b.code), raw = code.length === 8 && await redis("GET", "pcode:" + code);
       const fail = async msg => { const n = await redis("INCR", fk); if (n === 1) await redis("EXPIRE", fk, 3600); return res.status(200).json({ ok: false, message: msg }); };
-      if (!raw) return fail("That code isn't valid. It may be used already or expired. Ask them to tap \"Get my Picky code\" again after their spin.");
+      if (!raw) return fail("That code isn't valid. It may be used already or expired. Ask them to make a new one in Picky.");
       const c = JSON.parse(raw);
       if (c.placeId !== p.placeId) return fail("This code is for a different restaurant.");
       // A visit counts once a day per diner (checked before the code is used up, so they can come back tomorrow)
@@ -121,40 +121,44 @@ module.exports = async (req, res) => {
       };
       if (c.kind === "reward") {
         await redis("DEL", `preward:${c.uid}:${c.placeId}`);
-        await log("rewards", `Reward given: ${p.reward}`);
-        return res.status(200).json({ ok: true, kind: "reward", message: `🎉 Reward code! Give them: ${p.reward}` });
+        const t = TIERS.find(x => x.off === c.off), have = +(await redis("HGET", "visits:" + c.placeId, c.uid)) || 0;
+        if (!t || have < t.pts) return fail("This diner doesn't have enough points for that reward anymore.");
+        await redis("HINCRBY", "visits:" + c.placeId, c.uid, -t.pts);
+        await log("rewards", `${t.off}% off given (${t.pts} points)`);
+        return res.status(200).json({ ok: true, kind: "reward", off: t.off, message: `🎉 Give them ${t.off}% off this order.` });
       }
       await redis("SET", dk, day, "EX", 2 * 86400);
-      let n = await redis("HINCRBY", "visits:" + c.placeId, c.uid, 1);
-      if (n >= p.visits) {
-        // Earned it: their next code for this restaurant is the reward
-        await redis("HSET", "visits:" + c.placeId, c.uid, 0);
-        const rc = await issue("reward", c.uid, c.placeId, REWARD_DAYS);
-        await redis("SET", `preward:${c.uid}:${c.placeId}`, rc, "EX", REWARD_DAYS * 86400);
-        await log("visits", `Visit ${p.visits} of ${p.visits}, reward unlocked`);
-        return res.status(200).json({ ok: true, kind: "visit", visits: p.visits, need: p.visits, unlocked: true,
-          message: `✅ Visit ${p.visits} of ${p.visits}. They just earned ${p.reward}! It shows on their phone for their next visit.` });
-      }
-      await log("visits", `Visit ${n} of ${p.visits}`);
-      return res.status(200).json({ ok: true, kind: "visit", visits: n, need: p.visits, message: `✅ Visit ${n} of ${p.visits} counted.` });
+      const n = await redis("HINCRBY", "visits:" + c.placeId, c.uid, 1);
+      const best = TIERS.filter(t => n >= t.pts).pop();
+      await log("visits", `Visit counted, diner has ${n} point${n === 1 ? "" : "s"}`);
+      return res.status(200).json({ ok: true, kind: "visit", points: n, unlocked: !!best,
+        message: `✅ Visit counted. They have ${n} point${n === 1 ? "" : "s"}` + (best ? ` and can use up to ${best.off}% off.` : ".") });
     }
 
     // ---------- founder ----------
-    if (q.all || ["add", "newkey", "pause"].includes(b.action)) {
+    if (q.all || ["add", "newkey", "pause", "hide", "unhide"].includes(b.action)) {
       if (!(await A.isAdmin(req))) return res.status(401).json({ error: "Founder only" });
       if (q.all) {
         const all = Object.values(hashObj(await redis("HGETALL", "partners"))).map(v => JSON.parse(v));
-        const rows = await Promise.all(all.map(async p => ({ id: p.id, name: p.name, city: p.city, address: p.address, placeId: p.placeId, visits: p.visits, reward: p.reward, active: p.active, at: p.at,
+        const rows = await Promise.all(all.map(async p => ({ id: p.id, name: p.name, city: p.city, address: p.address, placeId: p.placeId, active: p.active, at: p.at,
           month: hashObj(await redis("HGETALL", `pstats:${p.id}:${month()}`)), total: hashObj(await redis("HGETALL", "pstats:" + p.id)) })));
-        return res.status(200).json({ rows: rows.sort((a, b) => (b.at || "").localeCompare(a.at || "")) });
+        const hidden = Object.entries(hashObj(await redis("HGETALL", "hiddenplaces"))).map(([placeId, v]) => ({ placeId, ...JSON.parse(v) }));
+        return res.status(200).json({ rows: rows.sort((a, b) => (b.at || "").localeCompare(a.at || "")), hidden, tiers: TIERS });
+      }
+      // Remove a restaurant from the app (wheel, Explore, emails, groups). Reversible: nothing is deleted.
+      if (b.action === "hide" || b.action === "unhide") {
+        const placeId = str(b.placeId, 80);
+        if (!/^[a-z0-9-]{1,80}$/.test(placeId)) return res.status(400).json({ error: "Bad restaurant" });
+        if (b.action === "hide") await redis("HSET", "hiddenplaces", placeId, JSON.stringify({ name: str(b.name, 100), city: str(b.city, 40), at: new Date().toISOString() }));
+        else await redis("HDEL", "hiddenplaces", placeId);
+        return res.status(200).json({ ok: true });
       }
       if (b.action === "add") {
         const placeId = str(b.placeId, 80);
         if (!/^[a-z0-9-]{1,80}$/.test(placeId)) return res.status(400).json({ error: "Pick a restaurant from the list." });
         if (await redis("HGET", "partnerplace", placeId)) return res.status(409).json({ error: "That restaurant is already a partner." });
-        const v = Math.round(+b.visits) || 7;
         const p = { id: "p" + rand(10).toLowerCase(), placeId, name: str(b.name, 100), address: str(b.address, 160), city: str(b.city, 40),
-          visits: Math.min(20, Math.max(2, v)), reward: str(b.reward, 60) || "A free meal", active: true, at: new Date().toISOString() };
+          active: true, at: new Date().toISOString() };
         const key = await newKey(p); await savePartner(p); await redis("HSET", "partnerplace", placeId, p.id);
         return res.status(200).json({ ok: true, id: p.id, key });
       }
@@ -170,8 +174,8 @@ module.exports = async (req, res) => {
     if (q.mine) {
       const all = Object.values(hashObj(await redis("HGETALL", "partners"))).map(v => JSON.parse(v)).filter(p => p.active);
       const rows = (await Promise.all(all.map(async p => ({ placeId: p.placeId, name: p.name, address: p.address, city: p.city,
-        ...(await progress(me.uid, p.placeId, p)), rewardCode: await redis("GET", `preward:${me.uid}:${p.placeId}`) || null }))))
-        .filter(r => r.visits || r.rewardCode);
+        ...(await progress(me.uid, p.placeId)) }))))
+        .filter(r => r.points || r.reward);
       return res.status(200).json({ rows });
     }
     const placeId = str(b.placeId, 80);
@@ -186,15 +190,25 @@ module.exports = async (req, res) => {
     if (b.action === "code") {
       const p = await partnerFor(placeId);
       if (!p) return res.status(404).json({ error: "This restaurant isn't a Picky Rewards partner yet." });
-      const reward = await redis("GET", `preward:${me.uid}:${placeId}`);
-      if (reward && await redis("GET", "pcode:" + reward)) return res.status(200).json({ kind: "reward", code: reward, name: p.name, reward: p.reward, ...(await progress(me.uid, placeId, p)) });
       // Visit codes only for the place the wheel last landed on: spin again to get a new one
       if ((await redis("GET", "plast:" + me.uid)) !== placeId) return res.status(403).json({ error: "Spin the wheel and land on this restaurant to get a code." });
       const old = await redis("GET", `pcur:${me.uid}:${placeId}`);
-      if (old && await redis("GET", "pcode:" + old)) return res.status(200).json({ kind: "visit", code: old, name: p.name, days: CODE_DAYS, ...(await progress(me.uid, placeId, p)) });
+      if (old && await redis("GET", "pcode:" + old)) return res.status(200).json({ kind: "visit", code: old, name: p.name, days: CODE_DAYS, ...(await progress(me.uid, placeId)) });
       const code = await issue("visit", me.uid, placeId, CODE_DAYS);
       await redis("SET", `pcur:${me.uid}:${placeId}`, code, "EX", CODE_DAYS * 86400);
-      return res.status(200).json({ kind: "visit", code, name: p.name, days: CODE_DAYS, ...(await progress(me.uid, placeId, p)) });
+      return res.status(200).json({ kind: "visit", code, name: p.name, days: CODE_DAYS, ...(await progress(me.uid, placeId)) });
+    }
+    if (b.action === "redeem") {
+      const p = await partnerFor(placeId);
+      if (!p) return res.status(404).json({ error: "This restaurant isn't a Picky Rewards partner." });
+      const t = TIERS.find(x => x.off === +b.off), have = +(await redis("HGET", "visits:" + placeId, me.uid)) || 0;
+      if (!t) return res.status(400).json({ error: "Pick 10, 15 or 20% off." });
+      if (have < t.pts) return res.status(400).json({ error: `You need ${t.pts} points for ${t.off}% off. You have ${have}.` });
+      // One reward code at a time: picking a different tier replaces the old code
+      const old = await redis("GET", `preward:${me.uid}:${placeId}`); if (old) await redis("DEL", "pcode:" + old);
+      const code = await issue("reward", me.uid, placeId, CODE_DAYS, { off: t.off });
+      await redis("SET", `preward:${me.uid}:${placeId}`, code, "EX", CODE_DAYS * 86400);
+      return res.status(200).json({ kind: "reward", code, off: t.off, name: p.name, days: CODE_DAYS, ...(await progress(me.uid, placeId)) });
     }
     res.status(400).json({ error: "Unknown request" });
   } catch (e) {

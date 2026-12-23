@@ -130,13 +130,15 @@ function buildEmail({ city, content, unsub, preview }) {
 
 // Places for just the cities we need (one small file per city) plus every diner rating
 async function loadData(origin, cities) {
-  const [lists, flat] = await Promise.all([
+  const [lists, flat, hid] = await Promise.all([
     Promise.all(cities.map(c => fetch(`${origin}/places/${c}.json`).then(r => r.ok ? r.json() : []).catch(() => []))),
     redis("HGETALL", "reviews"),
+    redis("HGETALL", "hiddenplaces"),  // restaurants the founder removed from the app
   ]);
+  const hidden = new Set((hid || []).filter((_, i) => i % 2 === 0));
   const reviews = [];
   for (let i = 1; i < (flat || []).length; i += 2) { try { reviews.push(JSON.parse(flat[i])); } catch {} }
-  return { places: lists.flatMap((l, i) => l.map(p => ({ ...p, city: p.city || cities[i] }))), reviews };
+  return { places: lists.flatMap((l, i) => l.filter(p => !hidden.has(p.id)).map(p => ({ ...p, city: p.city || cities[i] }))), reviews };
 }
 
 function mailFor(email, city, contents, s, preview) {

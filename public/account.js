@@ -192,6 +192,25 @@ let landedP = Promise.resolve(), landedFor = "";
 T.REWARDS.landed = placeId => { if (A.user){ landedFor = placeId; landedP = api("/api/partner", {method: "POST", body: JSON.stringify({action: "landed", placeId})}).catch(() => {}); } };
 const loadQR = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "/qrcode.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 const pretty = c => "PK-" + c.slice(0, 4) + "-" + c.slice(4);
+const qrSvg = code => { if (!window.qrcode) return ""; const q = qrcode(0, "M"); q.addData("PICKY:" + code); q.make(); return q.createSvgTag({cellSize: 6, margin: 0, scalable: true}); };
+const tierBtns = (o, placeId) => `<p style="margin:6px 0 0"><b>You have ${o.points} point${o.points === 1 ? "" : "s"}.</b> Use them now or keep saving:</p>
+  <div class="rw-tiers">${o.tiers.map(t => `<button type="button" data-rwoff="${t.off}" data-pid="${esc(placeId)}" ${o.points >= t.pts ? "" : "disabled"}>${t.off}% off · ${t.pts} pts</button>`).join("")}</div>`;
+async function paintCode(o, placeId){
+  const body = $("#rwBody");
+  try { await loadQR(); } catch {}
+  const max = o.tiers[o.tiers.length - 1].pts;
+  const dots = `<div class="rw-dots" aria-label="${o.points} points">${Array.from({length: max}, (_, i) => `<i class="${i < o.points ? "on" : ""}"></i>`).join("")}</div>`;
+  if (o.kind === "reward"){
+    $("#rwH").textContent = "🎉 Your reward code"; $("#rwFine").textContent = "Works once, for 3 days. Your points are used when the restaurant scans it.";
+    body.innerHTML = `<p><b>${esc(o.name)}</b></p><p class="rw-prize">${o.off}% off this order</p><div class="qr">${qrSvg(o.code)}</div><div class="code">${pretty(o.code)}</div>
+      <p>Show this at the counter.</p><button class="gate-later" type="button" data-rwback="${esc(placeId)}">Back to my visit code</button>`;
+    return;
+  }
+  $("#rwH").textContent = "Your Picky code"; $("#rwFine").textContent = "Works once. Spin and land here again for a new code. Visits count once a day.";
+  body.innerHTML = `<p><b>${esc(o.name)}</b></p><div class="qr">${qrSvg(o.code)}</div><div class="code">${pretty(o.code)}</div>
+    <p>Show this at the counter to earn a point.</p>${dots}${tierBtns(o, placeId)}
+    ${o.reward ? `<p style="margin:4px 0 0">🎉 You have a ${o.reward.off}% off code ready. <button class="gate-later" type="button" data-rwshowcode="${esc(o.reward.code)}" data-off="${o.reward.off}" data-name="${esc(o.name)}" data-pid="${esc(placeId)}">Show it</button></p>` : ""}`;
+}
 async function showCode(placeId){
   const dlg = $("#rwDlg"), body = $("#rwBody"); if (!dlg) return;
   body.innerHTML = "<p>Making your code…</p>"; if (!dlg.open) dlg.showModal();
@@ -201,16 +220,19 @@ async function showCode(placeId){
   const r = await api("/api/partner", {method: "POST", body: JSON.stringify({action: "code", placeId})}).catch(() => null);
   const o = r && r.body;
   if (!r || !r.ok || !o.code){ body.innerHTML = `<p>${esc((o && o.error) || "Couldn't make a code. Check your connection and try again.")}</p>`; return; }
-  try { await loadQR(); } catch {}
-  let svg = "";
-  if (window.qrcode){ const q = qrcode(0, "M"); q.addData("PICKY:" + o.code); q.make(); svg = q.createSvgTag({cellSize: 6, margin: 0, scalable: true}); }
-  const dots = o.need ? `<div class="rw-dots" aria-label="${o.visits} of ${o.need} visits">${Array.from({length: o.need}, (_, i) => `<i class="${i < o.visits ? "on" : ""}"></i>`).join("")}</div>` : "";
-  $("#rwH").textContent = o.kind === "reward" ? "🎉 Your reward code" : "Your Picky code";
-  body.innerHTML = `<p><b>${esc(o.name)}</b></p>
-    ${o.kind === "reward" ? `<p class="rw-prize">${esc(o.reward)}</p>` : ""}
-    <div class="qr">${svg}</div><div class="code">${pretty(o.code)}</div>
-    <p>${o.kind === "reward" ? "Show this at the counter to get your reward. It lasts 90 days." : `Show this at the counter. Visit ${o.visits + 1} of ${o.need} for <b>${esc(o.reward)}</b>.`}</p>${o.kind === "visit" ? dots : ""}`;
+  paintCode(o, placeId);
 }
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-rwoff],[data-rwback],[data-rwshowcode]"); if (!t || !t.closest("#rwDlg")) return;
+  e.preventDefault();
+  if (t.dataset.rwback) return showCode(t.dataset.rwback);
+  if (t.dataset.rwshowcode) return paintCode({kind: "reward", code: t.dataset.rwshowcode, off: +t.dataset.off, name: t.dataset.name, tiers: []}, t.dataset.pid);
+  const off = +t.dataset.rwoff, placeId = t.dataset.pid;
+  if (!confirm(`Use your points for ${off}% off? The points come off when the restaurant scans your reward code.`)) return;
+  const r = await api("/api/partner", {method: "POST", body: JSON.stringify({action: "redeem", placeId, off})}).catch(() => null);
+  if (!r || !r.ok){ alert((r && r.body.error) || "Couldn't do that. Try again."); return; }
+  paintCode(r.body, placeId);
+});
 T.REWARDS.open = placeId => { showCode(placeId); };
 
 paintMenu();

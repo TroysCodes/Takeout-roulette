@@ -179,7 +179,9 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .rwq .qr{background:#fff;padding:12px;border-radius:16px;line-height:0}.rwq .qr svg{width:220px;height:220px;display:block}
 .rwq .code{font-family:var(--mono,monospace);font-size:26px;font-weight:700;letter-spacing:.12em;color:var(--fg)}
 .rw-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rw-dots i{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line)}.rw-dots i.on{background:var(--green,#22D16B);box-shadow:none}
-.rw-prize{font-weight:800;color:#0B7A3B}
+.rw-prize{font-weight:800;color:#0B7A3B;font-size:22px}
+.rw-tiers{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.rw-tiers button{border:0;border-radius:999px;padding:9px 14px;font:700 14px Figtree,sans-serif;background:var(--green,#22D16B);color:#063A1E;cursor:pointer}
+.rw-tiers button:disabled{background:var(--line);color:var(--muted);cursor:default}
 .locked{margin-top:14px;border-radius:18px;padding:14px;background:color-mix(in srgb,#22D16B 14%,var(--surface));box-shadow:inset 0 0 0 2px color-mix(in srgb,#22D16B 45%,transparent)}
 .locked p{margin:0}.lk-h{font-family:var(--display);font-weight:800;font-size:19px}
 .lk-s{color:var(--muted);font-size:14px;margin:4px 0 10px!important}
@@ -675,7 +677,7 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     <button class="gate-x" type="submit" aria-label="Close">×</button>
     <h2 id="rwH">Your Picky code</h2>
     <div class="rwq" id="rwBody"><p>Loading…</p></div>
-    <p class="gate-fine">Works once. Spin and land here again for a new code. Visits count once a day.</p>
+    <p class="gate-fine" id="rwFine">Works once. Spin and land here again for a new code. Visits count once a day.</p>
   </form>
 </dialog>
 <dialog class="gate" id="spunDlg" aria-labelledby="spunH">
@@ -1023,10 +1025,13 @@ function nearestCity(ll){
 // Closest city even if it's far away (for "Picky isn't in your area yet, but X is the closest")
 function closestCity(ll){ let best = null, d = Infinity; Object.entries(CITIES).forEach(([k, c]) => { const x = kmBetween(ll, c.ll); if (x < d){ d = x; best = k; } }); return best ? {key: best, km: Math.round(d)} : null; }
 const CITY_PLACES = {};
+// Restaurants the founder removed from the app (and the Rewards partner list) come from /api/partner?list=1
+const HIDDEN = new Set();
+const PARTNERS_P = fetch("/api/partner?list=1").then(r => r.ok ? r.json() : null).then(o => { if (o){ REWARDS.list = o.partners || {}; (o.hidden || []).forEach(id => HIDDEN.add(id)); if (S.pick) render(); } }).catch(() => {});
 const okRow = p => p.name && p.address && (typeof p.rating === "number" || p.rating === null);
 function loadCity(k){
-  if (!CITY_PLACES[k]) CITY_PLACES[k] = fetch(`/places/${k}.json`).then(r => r.ok ? r.json() : Promise.reject())
-    .then(rows => rows.filter(okRow).map(p => (p.city = p.city || k, p)))
+  if (!CITY_PLACES[k]) CITY_PLACES[k] = Promise.all([fetch(`/places/${k}.json`).then(r => r.ok ? r.json() : Promise.reject()), PARTNERS_P])
+    .then(([rows]) => rows.filter(p => okRow(p) && !HIDDEN.has(p.id)).map(p => (p.city = p.city || k, p)))
     .catch(e => { delete CITY_PLACES[k]; throw e; });
   return CITY_PLACES[k];
 }
@@ -1037,10 +1042,9 @@ function applyCity(){
       if ($("#locDlg").classList.contains("km-on")) paintLocKm(); })
     .catch(() => { if (S.city === k){ S.placesState = "none"; render(); } });
 }
-// Picky Rewards (Troy 2026-12-22): partner restaurants scan a one-time code; after N visits the diner gets a reward.
-// list = {placeId: {visits, reward}} from /api/partner?list=1; account.js fills in landed() and open().
+// Picky Rewards (Troy 2026-12-23): each scanned visit = 1 point; 3 = 10% off, 5 = 15%, 8 = 20%.
+// list = {placeId: 1} from /api/partner?list=1; account.js fills in landed() and open().
 const REWARDS = {list: {}, landed: null, open: null};
-fetch("/api/partner?list=1").then(r => r.ok ? r.json() : null).then(o => { if (o && o.partners){ REWARDS.list = o.partners; if (S.pick) render(); } }).catch(() => {});
 const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
 function setCity(k, me, keepOpen){
   if (!CITIES[k]) return;
@@ -1512,7 +1516,7 @@ function render(){
             : `<button class="btn" type="button" data-addlist="1">+ Add to list</button>`;
         })() : ""
       }</div>
-      ${p.placeId && REWARDS.list[p.placeId] ? `<div class="rw"><p class="rw-h">🎟️ Picky Rewards partner</p><p class="rw-s">Every <b>${REWARDS.list[p.placeId].visits} visits</b> here earns you <b>${esc(REWARDS.list[p.placeId].reward)}</b>. Show your code at the counter so your visit counts.</p><button class="btn go-green" type="button" data-rwcode="${p.placeId}">Get my Picky code</button></div>` : ""}
+      ${p.placeId && REWARDS.list[p.placeId] ? `<div class="rw"><p class="rw-h">🎟️ Picky Rewards partner</p><p class="rw-s">Every visit here earns a point. <b>3 points = 10% off</b>, <b>5 = 15% off</b>, <b>8 = 20% off</b>. Show your code at the counter so your visit counts.</p><button class="btn go-green" type="button" data-rwcode="${p.placeId}">Get my Picky code</button></div>` : ""}
       <div class="acts acts2"><button class="btn" type="button" data-share="1">📤 Share</button>${p.placeId && !p.confirmed ? `<button class="btn ghost" type="button" data-nope="${p.placeId}">🚫 Never show me this</button>` : ""}</div>${p.confirmed ? (() => { const L = calLinks(p, p.time); return `<div class="locked" role="status">
         <p class="lk-h">🎉 You're going to ${esc(p.name)}!</p>
         <p class="lk-s">Saved to <b>Places I&rsquo;ve been</b> in My lists, and it won&rsquo;t come up in your spins again. Pick a time and add it to your calendar so you get a reminder with the address.</p>

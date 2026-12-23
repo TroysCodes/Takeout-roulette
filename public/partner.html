@@ -88,28 +88,21 @@ li small{color:var(--muted);white-space:nowrap}
     </div>
     <div class="box">
       <h2>This month</h2>
-      <div class="stats"><div><b id="sVisits">0</b><span>visits</span></div><div><b id="sRewards">0</b><span>rewards given</span></div><div><b id="sNeed">7</b><span>visits per reward</span></div></div>
+      <div class="stats"><div><b id="sVisits">0</b><span>visits</span></div><div><b id="sRewards">0</b><span>rewards given</span></div><div><b id="sPts">0</b><span>points earned</span></div></div>
       <h2 style="margin-top:16px">Recent scans</h2>
       <ul id="recent"></ul>
     </div>
     <div class="box">
-      <h2>Your reward</h2>
-      <form id="setForm" novalidate>
-        <label for="setVisits">Visits needed (2 to 20)</label>
-        <input id="setVisits" type="number" min="2" max="20" inputmode="numeric">
-        <label for="setReward" style="margin-top:12px">Reward</label>
-        <input id="setReward" maxlength="60" placeholder="15% off your meal">
-        <p class="err" id="setErr" role="alert" hidden></p>
-        <div class="row"><button type="submit" id="setGo">Save</button></div>
-        <p class="note">Changes apply to future visits. Rewards already earned keep working.</p>
-      </form>
+      <h2>Picky Rewards tiers</h2>
+      <ul id="tiers"></ul>
+      <p class="note">Every scanned visit gives the diner 1 point. They can use a reward when they reach it or keep saving for a bigger one. Their points are used when you scan the reward code.</p>
     </div>
     <div class="box">
       <h2>How it works</h2>
       <ol class="how">
         <li>A diner spins Picky and lands on your restaurant.</li>
         <li>At the counter they show a Picky code. Scan it here.</li>
-        <li>After the number of visits you chose, their next code is a reward code. Scan it and give them the reward.</li>
+        <li>When they have enough points they can show a reward code instead. Scan it and take the % off their order.</li>
       </ol>
       <p class="note">You only see visit counts. Picky never shares diners' names or emails.</p>
     </div>
@@ -129,10 +122,9 @@ async function load(){
   if (!r || !r.ok){ $("#portal").hidden = true; $("#login").hidden = false; return; }
   const o = r.body; $("#login").hidden = true; $("#portal").hidden = false;
   $("#pName").textContent = o.name;
-  $("#pDeal").textContent = `Every ${o.visits} visits, a diner earns: ${o.reward}`;
-  $("#sVisits").textContent = +(o.month && o.month.visits) || 0; $("#sRewards").textContent = +(o.month && o.month.rewards) || 0; $("#sNeed").textContent = o.visits;
-  if (document.activeElement !== $("#setVisits")) $("#setVisits").value = o.visits;
-  if (document.activeElement !== $("#setReward")) $("#setReward").value = o.reward;
+  $("#pDeal").textContent = "Picky Rewards partner: " + o.tiers.map(t => `${t.pts} visits = ${t.off}% off`).join(" · ");
+  $("#sVisits").textContent = +(o.month && o.month.visits) || 0; $("#sRewards").textContent = +(o.month && o.month.rewards) || 0; $("#sPts").textContent = +(o.month && o.month.visits) || 0;
+  $("#tiers").innerHTML = o.tiers.map(t => `<li><span><b>${t.off}% off</b> an order</span><small>${t.pts} points</small></li>`).join("");
   $("#recent").innerHTML = (o.recent || []).length ? o.recent.map(x => `<li><span>${x.kind === "rewards" ? "🎉" : "✅"} ${esc(x.text)}</span><small>${when(x.at)}</small></li>`).join("") : `<li><span>No scans yet.</span></li>`;
 }
 
@@ -193,13 +185,6 @@ $("#scanBtn").addEventListener("click", async () => {
   }, 250);
 });
 
-$("#setForm").addEventListener("submit", async e => {
-  e.preventDefault(); $("#setErr").hidden = true; $("#setGo").disabled = true;
-  const r = await api("/api/partner", {action: "settings", visits: +$("#setVisits").value, reward: $("#setReward").value.trim()}).catch(() => null);
-  $("#setGo").disabled = false;
-  if (!r || !r.ok){ $("#setErr").textContent = (r && r.body.error) || "Couldn't save."; $("#setErr").hidden = false; return; }
-  $("#setGo").textContent = "Saved ✓"; setTimeout(() => $("#setGo").textContent = "Save", 1500); load();
-});
 load();
 })();
 </script>

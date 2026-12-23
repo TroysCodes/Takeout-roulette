@@ -157,7 +157,8 @@ async function startNew(){
     e.preventDefault();
     // Only places in the person's own city (set on the wheel page); Hamilton if none is saved yet
     const city = store.get("takeout-pref-city") || "hamilton";
-    const all = [...places.values()].filter(p => (p.city || "hamilton") === city).map(p => p.id), pick = [];
+    const hidden = new Set(await fetch("/api/partner?list=1").then(r => r.json()).then(o => o.hidden || []).catch(() => []));
+    const all = [...places.values()].filter(p => (p.city || "hamilton") === city && !hidden.has(p.id)).map(p => p.id), pick = [];
     while (pick.length < 8 && all.length) pick.push(all.splice(Math.floor(Math.random() * all.length), 1)[0]);
     try { const r = await api({action: "create", places: pick, city, name: $("#name").value}); store.set("tr-group-" + r.code, r.member); location.href = "/friends?g=" + r.code; }
     catch (err) { $("#newErr").textContent = err.message; $("#newErr").hidden = false; }
