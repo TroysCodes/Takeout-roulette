@@ -173,6 +173,8 @@ h3{font-family:var(--display);font-weight:700;font-size:20px;margin:0}
 .btn.go-green{background:#22D16B;color:#04331A;box-shadow:0 6px 18px -6px rgba(34,209,107,.75),inset 0 -3px 0 rgba(0,0,0,.12)}
 .btn.go-green:hover{filter:brightness(1.05)}
 .btn.confirm{width:100%;justify-content:center;margin-top:12px;padding:15px 18px;font-size:17px;font-family:var(--display)}
+.how-btns{display:flex;flex-direction:column;gap:8px;width:100%}.how-btns .btn{width:100%;justify-content:center}
+#howDlg input{width:100%}
 .rw{border-radius:18px;padding:14px;background:color-mix(in srgb,var(--sun,#FFC520) 20%,var(--surface));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--sun,#FFC520) 60%,transparent);display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .rw p{margin:0}.rw-h{font-family:var(--display);font-weight:800;font-size:18px}.rw-s{font-size:14px;line-height:1.45}
 .rwq{display:flex;flex-direction:column;align-items:center;gap:8px}
@@ -674,6 +676,22 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     </div>
   </form>
 </dialog>
+<dialog class="gate" id="howDlg" aria-labelledby="howH">
+  <form method="dialog">
+    <button class="gate-x" type="button" data-how="skip" aria-label="Close">×</button>
+    <div class="gate-wheel" aria-hidden="true">🍽️</div>
+    <h2 id="howH">How was <span id="howName"></span>?</h2>
+    <p>Your rating shows on its Picky rating so other diners know what to expect. Your name is never shown.</p>
+    <input type="text" id="howCmt" maxlength="200" placeholder="Add a comment (optional)" aria-label="Comment others can read (optional)">
+    <div class="how-btns">
+      <button class="btn go-green" type="button" data-how="loved">😍 Loved it</button>
+      <button class="btn" type="button" data-how="ok">🙂 It was OK</button>
+      <button class="btn" type="button" data-how="nope">👎 Not for me</button>
+    </div>
+    <p class="gate-err" id="howErr" hidden></p>
+    <button class="gate-later" type="button" data-how="skip">I didn't go / skip</button>
+  </form>
+</dialog>
 <dialog class="gate" id="rwDlg" aria-labelledby="rwH">
   <form method="dialog">
     <button class="gate-x" type="submit" aria-label="Close">×</button>
@@ -924,6 +942,33 @@ function rateVisit(id, v){
   else if (v === "nope" && (!have || have.list !== "tried")) addPlace(it.placeId, "tried");
 }
 const listed = () => S.items.filter(i => i.list !== "been");
+/* ---------- "How was it?" pop-up, 1 day after someone confirms a place (Troy 2026-12-23) ----------
+   Asks once per confirmed visit (askedAt saved on the visit). The answer is the same rating as in My lists,
+   so it counts toward the public "Picky diners" rating on that restaurant. */
+const HOW_AFTER = 24 * 3600e3;
+let howTimer = null, howId = null;
+function queueHow(){ if (!howTimer && !howId) howTimer = setTimeout(() => { howTimer = null; howWasIt(); }, 1500); }
+function howWasIt(){
+  if (!hasAcct() || spinning || document.querySelector("dialog[open]")) return;
+  const now = Date.now();
+  const due = S.items.filter(i => i.list === "been" && i.placeId && !i.verdict && !i.askedAt && i.visitedAt && now - new Date(i.visitedAt) >= HOW_AFTER && now - new Date(i.visitedAt) < 30 * 86400e3)
+    .sort((a, b) => (b.visitedAt || "").localeCompare(a.visitedAt || ""))[0];
+  if (!due) return;
+  howId = due.id; update(due.id, {askedAt: new Date().toISOString()});
+  $("#howName").textContent = due.name; $("#howCmt").value = ""; $("#howErr").hidden = true;
+  const d = $("#howDlg"); if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#howDlg [data-how]"); if (!b) return;
+  e.preventDefault();
+  const id = howId, v = b.dataset.how, it = S.items.find(i => i.id === id);
+  if (it && v !== "skip"){
+    rateVisit(id, v);
+    const c = cleanComment($("#howCmt").value); if (c){ update(id, {comment: c}); REV.sync(it.placeId); }
+    toast("Thanks! Your rating helps other Picky diners.");
+  }
+  $("#howDlg").close(); howId = null; render();
+});
 /* ---------- Public reviews: each diner's latest verdict + comment per place, shared with everyone ---------- */
 const VERDICT = {loved:"😍 Loved it", ok:"🙂 It was OK", nope:"👎 Not for me"};
 const cleanComment = s => clean(s).slice(0, 200);
@@ -1443,7 +1488,7 @@ function bindSwipe(fg){
 }
 
 function render(){
-  renderCity(); renderSpun();
+  renderCity(); renderSpun(); queueHow();
   document.body.classList.toggle("no-acct", !hasAcct()); $("#listsLock").hidden = hasAcct();
   const byList = l => S.items.filter(i => i.list === l).sort((a,b)=>(a.addedAt||"").localeCompare(b.addedAt||""));
   for (const list of LISTS){
@@ -1833,7 +1878,7 @@ fetch("/cities.json").then(r => r.ok ? r.json() : Promise.reject())
   .catch(() => { S.placesState = "none"; render(); });
 REV.start();
 // Hooks for account.js (accounts exist on the website only)
-window.__TR = {REWARDS, needAcct, S, render, SPINS, NEED_ACCT, CITY_HOOK, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
+window.__TR = {howWasIt, REWARDS, needAcct, S, render, SPINS, NEED_ACCT, CITY_HOOK, REV, GATE, prefs, local, localStore, toast, norm, DAILY, setStatus, placeOf, candidates, shareCard};
 // The owner unlocks unlimited spins on a device by signing in at /admin
 SPINS.owner = prefs.get("owner") === "1"; render();
 })();
