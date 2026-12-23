@@ -653,10 +653,11 @@ input[type=range],.crave .km-row input[type=range],.gate input[type=range]{width
     <button class="gate-x" type="button" id="locClose" aria-label="Close">×</button>
     <div class="gate-wheel" aria-hidden="true">📍</div>
     <h2 id="locH">Spins near you</h2>
-    <p>Picky uses your location to recommend spots around you. It's only used to find your city and nearby places, and it's never saved or shared.</p>
-    <button class="btn go-green gate-go" type="button" id="locUse">📍 Use my location</button>
+    <p>Pick your city and we'll show you local spots around you.</p>
+    <!-- "Use my location" taken out (Troy 2026-12-23); kept hidden so the code that refers to it still runs -->
+    <button class="btn go-green gate-go" type="button" id="locUse" hidden style="display:none">📍 Use my location</button>
     <p class="loc-msg" id="locMsg" role="status" hidden></p>
-    <p class="or">or pick your city</p>
+    <p class="or">Your city</p>
     <div class="cities" id="locCities"></div>
     <select class="loc-all" id="locAll" aria-label="All Picky cities" hidden></select>
     <p class="gate-fine">More Canadian cities are coming soon.</p>
