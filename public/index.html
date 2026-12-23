@@ -1046,6 +1046,7 @@ function applyCity(){
 // Picky Rewards (Troy 2026-12-23): each scanned visit = 1 point; 3 = 10% off, 5 = 15%, 8 = 20%.
 // list = {placeId: 1} from /api/partner?list=1; account.js fills in landed() and open().
 const REWARDS = {list: {}, landed: null, open: null};
+const REWARD_WEIGHT = 3; // a Rewards restaurant is 3 times as likely to come up on the wheel
 const CITY_HOOK = {pick: null}; // account.js counts which city people pick (city name only)
 function setCity(k, me, keepOpen){
   if (!CITIES[k]) return;
@@ -1292,7 +1293,10 @@ function spin(){
   const pool = S.fromSpun ? SPUN.pool() : candidates(); if (!pool.length) return;
   SPINS.take();
   const choices = pool.length > 1 && S.pick ? pool.filter(c => c.key !== S.pick.key) : pool;
-  const it = choices[Math.floor(Math.random() * choices.length)];
+  // Picky Rewards restaurants come up more often (Troy 2026-12-23): each counts as REWARD_WEIGHT tickets in the draw
+  const wt = c => c.placeId && REWARDS.list[c.placeId] ? REWARD_WEIGHT : 1;
+  let roll = Math.random() * choices.reduce((n, c) => n + wt(c), 0), it = choices[choices.length - 1];
+  for (const c of choices){ roll -= wt(c); if (roll < 0){ it = c; break; } }
   const g = $("#go"); g.classList.remove("spin"); void g.offsetWidth; g.classList.add("spin");
   const land = () => {
     spinning = false; $("#go").disabled = false;
